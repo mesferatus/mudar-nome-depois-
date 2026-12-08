@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useStore } from '../lib/store'
 import { Btn, Icon, Empty, spring } from '../components/ui'
@@ -8,6 +8,11 @@ import type { Note } from '../lib/types'
 import { Database, PropValue, newDb } from '../components/Database'
 import { download } from '../lib/sync'
 import { takeNote } from '../lib/nav'
+import { summarize, extractActions, toChecklist, suggestTags } from '../lib/kaidoc'
+import { applyActions, describe, type Action } from '../lib/ai'
+import { bnToMd, inlineMd, mdInline, type BnBlock } from '../lib/bn'
+import type { KaiTool } from '../components/NotionEditor'
+import { KaiFace } from '../components/Kai'
 
 const NotionEditor = lazy(() => import('../components/NotionEditor').then(m => ({ default: m.NotionEditor })))
 const tagsOf = (body: string) => [...new Set([...body.matchAll(/(?:^|\s)#([\p{L}\w-]+)/gu)].map(m => m[1]))]
@@ -28,12 +33,17 @@ function Comments({ note, save }: { note: Note; save: (p: Partial<Note>) => void
 }
 
 export default function Notes() {
-  const { data, upsertNote, removeNote, restoreNote, purgeNote, toast } = useStore()
+  const { data, upsertNote, removeNote, restoreNote, purgeNote, toast, replaceAll } = useStore()
   const [sel, setSel] = useState<string | undefined>(() => takeNote() ?? data.notes.find(n => n.pinned)?.id ?? data.notes.find(n => !n.parentId)?.id)
   const [q, setQ] = useState('')
   const [listOpen, setListOpen] = useState(true)
   const [picker, setPicker] = useState<'icon' | 'cover' | 'tpl' | 'menu' | 'move' | null>(null)
   const [trashOpen, setTrashOpen] = useState(false)
+  /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+  const ed = useRef<any>(null)
+  const [kaiMenu, setKaiMenu] = useState(false)
+  const [kaiOut, setKaiOut] = useState<{ acts: Action[]; on: Record<number, boolean> } | null>(null)
+  useEffect(() => { setKaiOut(null); setKaiMenu(false) }, [sel])
   const note = data.notes.find(n => n.id === sel)
 
   const open = (id?: string) => { setSel(id); setListOpen(false); setPicker(null) }
@@ -50,7 +60,7 @@ export default function Notes() {
   const create = (opts: Partial<Note> = {}) => {
     const n = upsertNote({ title: '', icon: '📄', folder: 'Geral', body: '', ...opts })
     if (opts.parentId) upsertNote({ id: opts.parentId, expanded: true })
-    open(n.id); if (!opts.title) setTimeout(() => (document.querySelector('.ntitle') as HTMLInputElement | null)?.focus(), 350); return n
+    open(n.id); if (!opts.title) { let k = 0; const f = () => { const el = document.querySelector('.ntitle') as HTMLInputElement | null; if (el && !el.value) el.focus(); else if (k++ < 20) setTimeout(f, 80) }; setTimeout(f, 120) } return n
   }
   const newDatabase = (parentId?: string, title = 'Banco de dados') => create({ title, icon: '🗂️', parentId, db: newDb() })
   const duplicate = (n: Note) => { const c = upsertNote({ ...n, id: undefined, title: `${n.title} (cópia)`, pinned: false }); open(c.id); toast('Página duplicada') }
@@ -60,6 +70,34 @@ export default function Notes() {
   const link = (title: string) => {
     const ex = data.notes.find(n => n.title.toLowerCase() === title.toLowerCase())
     if (ex) open(ex.id); else { create({ title, parentId: note?.id }); toast('Página criada') }
+  }
+
+  // Ferramentas da Kai na página (resumo, tarefas, checklist, tags) — tudo offline
+  const kaiTool = (tool: KaiTool) => {
+    const e = ed.current; setKaiMenu(false); if (!e || !note) return
+    const md = bnToMd(e.document as BnBlock[])
+    if (tool === 'resumir') {
+      const s = summarize(md)
+      if (!s.length) return toast('Escreva um pouco mais para eu resumir ✍️')
+      e.insertBlocks([{ type: 'callout', props: { icon: '📝' }, content: mdInline(`**Resumo da Kai:** ${s.join(' ')}`) }], e.document[0], 'before')
+      toast('Resumo no topo da página 📝')
+    } else if (tool === 'checklist') {
+      const sel = e.getSelection()?.blocks ?? [e.getTextCursorPosition().block]
+      const items = toChecklist(sel.map((b: BnBlock) => inlineMd(b.content)).join('\n'))
+      if (!items.length) return toast('Selecione ou clique num texto para virar checklist')
+      e.replaceBlocks(sel, items.map(t => ({ type: 'checkListItem', content: mdInline(t) })))
+      toast(`${items.length} ${items.length === 1 ? 'item' : 'itens'} de checklist ☑️`)
+    } else if (tool === 'tags') {
+      const tags = suggestTags(md, data.notes.filter(n => n.id !== note.id && !n.trashed).map(n => n.body))
+      if (!tags.length) return toast('Ainda não achei palavras-chave aqui')
+      e.insertBlocks([{ type: 'paragraph', content: mdInline(tags.map(t => '#' + t).join(' ')) }], e.document[e.document.length - 1], 'after')
+      toast('Tags sugeridas no fim da página 🏷️')
+    } else {
+      const acts = extractActions(data, md)
+      if (!acts.length) return toast('Não achei tarefas nem compromissos nesta página')
+      setKaiOut({ acts, on: Object.fromEntries(acts.map((_, i) => [i, true])) })
+    }
+    replaceAll({ ...data, settings: { ...data.settings, kaiXp: (data.settings.kaiXp ?? 0) + 1 } })
   }
 
   const Tree = ({ parent, depth }: { parent?: string; depth: number }) => <>
@@ -79,6 +117,8 @@ export default function Notes() {
   </>
 
   const favs = data.notes.filter(n => n.pinned && !n.trashed)
+  const recent = [...data.notes].filter(n => !n.trashed && !n.pinned).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 3)
+  const ago = (t: string) => { const m = Math.round((Date.now() - new Date(t).getTime()) / 60000); return m < 1 ? 'agora' : m < 60 ? `${m}min` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d` }
 
   return <motion.div className={`notes ${listOpen ? 'show-list' : ''}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
     <aside className="nlist">
@@ -88,6 +128,7 @@ export default function Notes() {
       </div>
       {q ? <div>{hits.length ? hits.map(n => <div key={n.id} className="titem" onClick={() => { open(n.id); setQ('') }}><span className="ticon">{n.icon ?? '📄'}</span><span className="tt">{n.title}</span></div>) : <div className="muted" style={{ padding: 10 }}>Nada encontrado</div>}</div> : <>
         {favs.length > 0 && <><div className="side-sec">Favoritos</div>{favs.map(n => <div key={n.id} className={`titem ${n.id === sel ? 'on' : ''}`} onClick={() => open(n.id)}><span className="tcaret" /><span className="ticon">{n.icon ?? '📄'}</span><span className="tt">{n.title}</span></div>)}</>}
+        {recent.length > 0 && <><div className="side-sec">Recentes</div>{recent.map(n => <div key={n.id} className={`titem ${n.id === sel ? 'on' : ''}`} onClick={() => open(n.id)}><span className="tcaret" /><span className="ticon">{n.icon ?? (n.db ? '🗂️' : '📄')}</span><span className="tt">{n.title || 'Sem título'}</span><small className="muted" style={{ marginLeft: 'auto', fontSize: 11 }}>{ago(n.updatedAt)}</small></div>)}</>}
         <div className="side-sec">Páginas</div>
         <Tree depth={0} />
         <button className="titem ghost" onClick={() => setPicker('tpl')}><span className="tcaret" /><span className="ticon">✨</span><span className="tt">Começar de um modelo</span></button>
@@ -119,6 +160,14 @@ export default function Notes() {
             <span style={{ flex: 1 }} />
             <Btn variant="ghost icon" title={note.pinned ? 'Remover dos favoritos' : 'Favoritar'} onClick={() => save({ pinned: !note.pinned })} style={{ color: note.pinned ? 'var(--accent)' : undefined }}>{note.pinned ? '★' : '☆'}</Btn>
             <span className="muted mono desk-only" style={{ fontSize: 11 }}>{note.body.split(/\s+/).filter(Boolean).length} palavras · editada {new Date(note.updatedAt).toLocaleString('pt-BR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+            {!note.db && <div style={{ position: 'relative' }}><motion.button className="kai-pg-btn" whileTap={{ scale: .92 }} onClick={() => setKaiMenu(m => !m)} title="Ferramentas da Kai"><KaiFace size={22} mood="happy" level={data.settings.kaiXp ?? 0} /> Kai</motion.button>
+              <AnimatePresence>{kaiMenu && <motion.div className="pmenu kai-pmenu" initial={{ opacity: 0, y: -6, scale: .97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0 }} transition={spring}>
+                <div className="slash-t">Kai nesta página</div>
+                <button onClick={() => kaiTool('resumir')}>📝 Resumir a página</button>
+                <button onClick={() => kaiTool('extrair')}>✅ Extrair tarefas e compromissos</button>
+                <button onClick={() => kaiTool('checklist')}>☑️ Virar checklist (seleção)</button>
+                <button onClick={() => kaiTool('tags')}>🏷️ Sugerir tags</button>
+              </motion.div>}</AnimatePresence></div>}
             <div style={{ position: 'relative' }}><Btn variant="ghost icon" title="Mais" onClick={() => setPicker(picker === 'menu' ? null : 'menu')}>⋯</Btn>
               <AnimatePresence>{(picker === 'menu' || picker === 'move') && <motion.div className="pmenu" initial={{ opacity: 0, y: -6, scale: .97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0 }} transition={spring}>
                 {picker === 'menu' ? <>
@@ -144,13 +193,19 @@ export default function Notes() {
           {!note.cover && <div className="nhover"><button onClick={() => setPicker('cover')}>🖼 Adicionar capa</button></div>}
           <AnimatePresence>{picker === 'cover' && <motion.div className="pick covers" initial={{ opacity: 0, y: -6, scale: .97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0 }} transition={spring}>
             {COVERS.map(c => <button key={c.id} title={c.name} onClick={() => { save({ cover: c.id }); setPicker(null) }}><span style={{ background: c.bg }} /><small>{c.name}</small></button>)}</motion.div>}</AnimatePresence>
-          <input className="ntitle" value={note.title} placeholder="Sem título" onChange={e => save({ title: e.target.value })} />
+          <input className="ntitle" value={note.title} placeholder="Sem título" onChange={e => save({ title: e.target.value })}
+            onKeyDown={e => { if ((e.key === 'Enter' || e.key === 'ArrowDown') && ed.current) { e.preventDefault(); try { ed.current.setTextCursorPosition(ed.current.document[0], 'start') } catch { /* vazio */ } ed.current.focus() } }} />
           {note.tags.length > 0 && <div className="row wrap" style={{ gap: 6, margin: '4px 0 6px' }}>{note.tags.map(t => <span key={t} className="chip">#{t}</span>)}</div>}
         </div>
+        <AnimatePresence>{kaiOut && <motion.div className="kai-out" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }}>
+          <div className="row" style={{ gap: 8, marginBottom: 8 }}><KaiFace size={28} mood="happy" /><b style={{ flex: 1 }}>Achei isto na página</b><button className="btn ghost icon sm" onClick={() => setKaiOut(null)} aria-label="Fechar"><Icon n="x" s={14} /></button></div>
+          {kaiOut.acts.map((a, i) => <label key={i} className="ai-act"><input type="checkbox" checked={!!kaiOut.on[i]} onChange={e => setKaiOut(o => o && ({ ...o, on: { ...o.on, [i]: e.target.checked } }))} /><span>{describe(data, a)}</span></label>)}
+          <div className="row" style={{ justifyContent: 'flex-end', marginTop: 8 }}><Btn variant="sm primary" onClick={() => { const ch = kaiOut.acts.filter((_, i) => kaiOut.on[i]); replaceAll(applyActions(data, ch)); toast(`${ch.length} ${ch.length === 1 ? 'item criado' : 'itens criados'} ✨ · Ctrl+Z desfaz`); setKaiOut(null) }}><Icon n="check" s={14} /> Criar selecionados</Btn></div>
+        </motion.div>}</AnimatePresence>
         {parentDb && <div className="props">{parentDb.db!.props.map(p => <div key={p.id} className="prop-r"><span className="prop-n">{p.name}</span>
           <PropValue prop={p} value={note.props?.[p.id]} onChange={v => save({ props: { ...note.props, [p.id]: v } })} onAddOption={name => upsertNote({ id: parentDb.id, db: { ...parentDb.db!, props: parentDb.db!.props.map(x => x.id === p.id ? { ...x, options: [...(x.options ?? []), { name, color: '#c9a7ff' }] } : x) } })} /></div>)}</div>}
         {note.db ? <Database db={note} open={open} /> :
-          <Suspense fallback={<div className="skel">{[90, 70, 82, 55, 76].map((w, i) => <i key={i} style={{ width: `${w}%` }} />)}</div>}><NotionEditor key={note.id} doc={note.doc} body={note.body} onChange={(doc, body) => save({ doc, body })} onLink={link}
+          <Suspense fallback={<div className="skel">{[90, 70, 82, 55, 76].map((w, i) => <i key={i} style={{ width: `${w}%` }} />)}</div>}><NotionEditor key={note.id} onReady={e => { ed.current = e }} onKai={kaiTool} doc={note.doc} body={note.body} onChange={(doc, body) => save({ doc, body })} onLink={link}
             page={id => { const p = data.notes.find(n => n.id === id && !n.trashed); return p && { title: p.title, icon: p.icon, open: () => open(p.id) } }}
             renderDb={id => { const db = data.notes.find(n => n.id === id && n.db && !n.trashed); return db ? <div>
               <button className="bdb-t" onClick={() => open(db.id)}>{db.icon} {db.title || 'Banco de dados'} <span className="muted">↗</span></button><Database db={db} open={open} /></div> : null }}

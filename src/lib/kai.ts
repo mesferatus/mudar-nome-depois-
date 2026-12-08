@@ -15,6 +15,7 @@ import { parseQuick } from './parse'
 import { metrics } from './metrics'
 import { eventsOn } from './recur'
 import { addDays, fmt, iso, startOfWeek, WD } from './date'
+import { predict, train, type Model } from './kaiml'
 
 export type Taught = { frase: string; intent: string }
 export interface KaiReply {
@@ -24,6 +25,7 @@ export interface KaiReply {
   naoEntendi?: boolean
   sugestoes?: { id: string; label: string }[]
   tema?: string
+  recibo?: boolean
 }
 
 export const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^\w\s#!~:/-]/g, ' ').replace(/\s+/g, ' ').trim()
@@ -150,6 +152,8 @@ export const INTENTS: Intent[] = [
       const hits = d.notes.filter(n => !n.trashed && q.some(w => norm(n.title + ' ' + n.body).includes(w))).slice(0, 6)
       return { acoes: [], texto: hits.length ? `Achei nas notas:\n${list(hits.map(n => `${n.icon ?? '📄'} ${n.title}`), '')}` : `Não achei nada sobre “${q.join(' ')}” nas notas.` }
     } },
+  { id: 'recibo', label: 'Imprimir o recibo do dia', exemplo: 'imprime meu dia', peso: 2, regras: [/\b(imprime|imprimir|imprima|recibo|maquina de escrever|resumo do dia)\b/],
+    run: () => ({ acoes: [], recibo: true, texto: 'Ligando a impressorinha… 🧾✨' }) },
   { id: 'tema', label: 'Trocar o tema', exemplo: 'muda o tema para morango', regras: [/\b(tema|cor do app|visual)\b/],
     run: ({ n }) => {
       const T: Record<string, string> = { cafe: 'cafe', vinho: 'vinho', oliva: 'oliva', noite: 'noite', creme: 'creme', morango: 'morango', nuvem: 'nuvem', jardim: 'jardim', lavanda: 'lavanda', bruxinha: 'bruxinha', gotico: 'gotico', abobora: 'abobora' }
@@ -158,8 +162,38 @@ export const INTENTS: Intent[] = [
     } },
 ]
 
-/** Escolhe a intenção: primeiro o que você ensinou, depois as regras. */
-export function detect(text: string, taught: Taught[] = []): { intent?: Intent; score: number } {
+/** Frases de exemplo para o modelo de aprendizado de máquina (o que você ensina soma a isso). */
+const TREINO: Record<string, string[]> = {
+  ajuda: ['o que voce sabe fazer', 'me ajuda', 'quais comandos', 'como funciona', 'o que da pra pedir'],
+  oi: ['oi', 'ola kai', 'bom dia', 'e ai tudo bem', 'opa'],
+  valeu: ['obrigada', 'valeu', 'muito obrigado', 'amei', 'perfeito'],
+  criar: ['cria uma tarefa', 'adiciona tarefa', 'anota isso', 'me lembra de ligar', 'marca uma reuniao', 'nova tarefa', 'coloca na agenda', 'preciso fazer', 'agenda uma call'],
+  mover: ['adia essa tarefa', 'muda o prazo', 'passa pra semana que vem', 'empurra pra segunda', 'remarca o relatorio', 'joga pra frente'],
+  concluir: ['terminei', 'ja fiz', 'pode marcar como feito', 'finalizei o relatorio', 'acabei', 'entreguei'],
+  dia: ['o que tenho hoje', 'minha agenda', 'tenho reuniao amanha', 'quais compromissos', 'o que tem pra sexta', 'como ta meu dia'],
+  semana: ['como esta minha semana', 'proximos dias', 'visao da semana', 'resumo da semana'],
+  atrasadas: ['o que esta atrasado', 'tarefas vencidas', 'perdi algum prazo', 'o que passou do prazo', 'pendencias atrasadas'],
+  prioridade: ['por onde comeco', 'o que faco agora', 'qual a prioridade', 'o que e mais urgente', 'me da um foco'],
+  risco: ['tem algo em risco', 'o que pode atrasar', 'ta apertado', 'algum perigo'],
+  progresso: ['como estou indo', 'meus numeros', 'quantas tarefas tenho', 'meu desempenho', 'estou produtiva'],
+  resumo: ['faz um resumo pro gestor', 'status da semana', 'relatorio pro chefe', 'report pro teams'],
+  planejar: ['planeja minha semana', 'organiza meu dia', 'distribui as tarefas', 'cria blocos de foco'],
+  buscar: ['procura nas notas', 'onde anotei', 'acha a nota', 'busca sobre estoque'],
+  recibo: ['imprime meu dia', 'quero o recibo', 'imprime o resumo', 'maquina de escrever'],
+  tema: ['muda o tema', 'troca a cor', 'quero outro visual', 'tema morango'],
+}
+export const brainSize = (taught: Taught[] = []) => Object.values(TREINO).reduce((n, xs) => n + xs.length, 0) + taught.length
+let cache: { key: string; m: Model } | null = null
+/** Treina (ou reaproveita) o modelo com os exemplos + o que você ensinou. */
+export function brain(taught: Taught[] = []) {
+  const key = taught.map(t => t.frase + t.intent).join('|')
+  if (cache?.key === key) return cache.m
+  const samples = [...Object.entries(TREINO).flatMap(([label, xs]) => xs.map(text => ({ text, label }))), ...taught.map(t => ({ text: t.frase, label: t.intent }))]
+  cache = { key, m: train(samples) }; return cache.m
+}
+
+/** Escolhe a intenção: primeiro o que você ensinou, depois as regras e, se elas não bastarem, o modelo de ML. */
+export function detect(text: string, taught: Taught[] = []): { intent?: Intent; score: number; ml?: boolean } {
   const n = norm(text)
   let best: Taught | undefined, bs = 0
   for (const t of taught) { const s = t.frase === n ? 1 : similar(t.frase, n); if (s > bs) { bs = s; best = t } }
@@ -169,6 +203,10 @@ export function detect(text: string, taught: Taught[] = []): { intent?: Intent; 
     const hits = i.regras.filter(r => r.test(n)).length
     const s = hits * (i.peso ?? 1)
     if (s > ws) { ws = s; win = i }
+  }
+  if (!win) {
+    const p = predict(brain(taught), text)
+    if (p.label && p.conf >= 0.5 && p.known >= 0.5) return { intent: INTENTS.find(i => i.id === p.label), score: p.conf, ml: true }
   }
   return { intent: win, score: ws }
 }

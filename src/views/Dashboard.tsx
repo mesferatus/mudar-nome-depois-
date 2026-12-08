@@ -6,6 +6,7 @@ import { metrics } from '../lib/metrics'
 import { Card, Page, Icon, Empty, CountUp, plural } from '../components/ui'
 import { Donut, Area, Burndown } from '../components/charts'
 import { useEditors } from '../components/editors'
+import { Receipt } from '../components/Receipt'
 import { fmt, today, addDays, iso, daysBetween, WD, parse } from '../lib/date'
 import { STATUS_LABEL } from '../lib/types'
 
@@ -18,6 +19,7 @@ export default function Dashboard() {
   const nowHM = `${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`
   const proj = (id?: string) => data.projects.find(p => p.id === id)
   const [sel, setSel] = useState(t)
+  const [rc, setRc] = useState(false)
   const week = useMemo(() => { const d = new Date(); const back = (d.getDay() - data.settings.weekStart + 7) % 7; return Array.from({ length: 7 }, (_, i) => addDays(d, i - back)) }, [data.settings.weekStart])
   const selEvents = eventsOn(data.events, sel).sort((a, b) => a.start.localeCompare(b.start))
   const selTasks = data.tasks.filter(x => x.due === sel && x.status !== 'done')
@@ -37,6 +39,7 @@ export default function Dashboard() {
 
   const COLORS = { todo: 'var(--c3)', doing: 'var(--c4)', review: 'var(--c2)', done: 'var(--c1)' }
   return <Page>
+    <Receipt open={rc} close={() => setRc(false)} />
     <div className="head home"><div><h1>{hello()}{data.settings.userName ? `, ${data.settings.userName}` : ''}</h1>
       <p>{new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })}</p></div></div>
     <div className="dash-top">
@@ -49,7 +52,8 @@ export default function Dashboard() {
             <small>{WD[d.getDay()].slice(0, 3)}</small><b>{d.getDate()}</b><i>{Array.from({ length: Math.min(n, 3) }, (_, k) => <span key={k} />)}</i>
           </motion.button>
         })}</div>
-        <div className="pl-h"><b>{sel === t ? 'Hoje' : `${WD[parse(sel).getDay()]}, ${fmt(sel)}`}</b><span className="muted">{plural(selEvents.length, 'compromisso', 'compromissos')} · {plural(selTasks.length, 'entrega', 'entregas')}</span></div>
+        <div className="pl-h"><b>{sel === t ? 'Hoje' : `${WD[parse(sel).getDay()]}, ${fmt(sel)}`}</b><span className="muted">{plural(selEvents.length, 'compromisso', 'compromissos')} · {plural(selTasks.length, 'entrega', 'entregas')}</span>
+          <motion.button className="rc-open" whileTap={{ scale: .92 }} whileHover={{ y: -2 }} onClick={() => setRc(true)} title="Imprimir o resumo do dia">🧾 Recibo do dia</motion.button></div>
         <div className="scroll pl-body">
           {selEvents.length + selTasks.length === 0 ? <Empty icon="cal" text={sel === t ? 'Dia livre — bom momento para foco' : 'Nada marcado neste dia'} action="Evento" onAction={() => quick({ kind: 'event', date: sel })} /> :
             <div className="tl">

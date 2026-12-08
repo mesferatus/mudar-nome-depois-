@@ -136,7 +136,7 @@ function Shell() {
       const step = (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === '[' || e.key === ']')) ? (e.key === ']' ? 1 : -1)
         : (e.ctrlKey && (e.key === 'PageDown' || e.key === 'PageUp')) ? (e.key === 'PageDown' ? 1 : -1) : 0
       if (step) { e.preventDefault(); setView(v => NAV[(NAV.findIndex(n => n.id === v) + step + NAV.length) % NAV.length].id) }
-      if (e.key === 'n' && !e.ctrlKey && !e.metaKey && !e.altKey && !['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) { e.preventDefault(); quick() }
+      if (e.key === 'n' && !e.ctrlKey && !e.metaKey && !e.altKey && !typing && !['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) { e.preventDefault(); quick() }
     }
     window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h)
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -188,7 +188,7 @@ function Shell() {
       <motion.button whileTap={{ scale: .88 }} className={`tb-me ${more ? 'on' : ''}`} aria-label="Mais" onClick={() => setMore(m => !m)}>
         {(data.settings.userName || 'K').trim()[0].toUpperCase()}</motion.button>
     </header>
-    {view !== 'assistente' && <div className="kai-float"><KaiBuddy size={62} level={data.settings.kaiXp ?? 0} onTap={() => setView('assistente')} /><span className="kai-tip">Oi! Me arraste ou toque 💬</span></div>}
+    {view !== 'assistente' && <div className="kai-float"><KaiBuddy size={50} level={data.settings.kaiXp ?? 0} onTap={() => setView('assistente')} /><span className="kai-tip"><span><b>Kai</b> · me arraste ou toque 💬</span><small><i className="dot" style={{ background: sync.status === 'error' ? 'var(--bad)' : sync.cloudName || sync.excelName ? 'var(--ok)' : 'var(--faint)' }} />{sync.status === 'error' ? 'Erro ao sincronizar' : sync.cloudName || sync.excelName ? (sync.lastSaved ? `Sincronizado ${sync.lastSaved}` : 'Conectado') : window.kairotecDesktop ? 'Só neste computador' : 'Só neste navegador'}</small></span></div>}
     <AnimatePresence>{more && <motion.div className="sheet-bg" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMore(false)}>
       <motion.div className="sheet" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 380, damping: 34 }}
         drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: .5 }} onDragEnd={(_, i) => i.offset.y > 80 && setMore(false)} onClick={e => e.stopPropagation()}>
@@ -199,8 +199,7 @@ function Shell() {
           <span className="sheet-ic" style={{ background: m.bg }}><Icon n={m.icon} /></span><b>{m.l}</b><small>{m.d}</small></motion.button>)}</div>
       </motion.div></motion.div>}</AnimatePresence>
     <nav className="side">
-      <div className="brand"><Logo size={34} /><b>kairotec<i>.</i></b><button className="collapse" onClick={() => setCompact(c => !c)} aria-label={compact ? 'Expandir menu' : 'Recolher menu'} title={compact ? 'Expandir menu' : 'Recolher menu'}><Icon n={compact ? 'right' : 'left'} s={14} /></button></div>
-      <motion.button whileTap={{ scale: .96 }} className="nav new-btn" onClick={create} title="Criar (tecla N)"><span className="ico"><Icon n="plus" s={18} /></span><span className="lbl">{view === 'notas' ? 'Nova página' : view === 'calendario' ? 'Novo evento' : 'Novo'}</span><kbd>N</kbd></motion.button>
+      <div className="brand"><Logo size={34} /><b>kairotec<i>.</i></b><motion.button whileTap={{ scale: .88, rotate: 90 }} className="brand-new" onClick={create} title={`${view === 'notas' ? 'Nova página' : view === 'calendario' ? 'Novo evento' : 'Nova tarefa'} (N)`} aria-label="Criar"><Icon n="plus" s={16} /></motion.button><button className="collapse" onClick={() => setCompact(c => !c)} aria-label={compact ? 'Expandir menu' : 'Recolher menu'} title={compact ? 'Expandir menu' : 'Recolher menu'}><Icon n={compact ? 'right' : 'left'} s={14} /></button></div>
       <button className="nav search" onClick={() => setPal(true)}><span className="ico"><Icon n="search" /></span><span className="lbl">Buscar</span><kbd>Ctrl K</kbd></button>
       {NAV.map((n, i) => <Fragment key={n.id}>{i === 2 && <motion.button className="nav-plus" whileTap={{ scale: .88, rotate: 90 }} aria-label="Criar" onClick={create}><Icon n="plus" s={24} /></motion.button>}{i === 4 && <div className="side-sec">Ferramentas</div>}<motion.button whileTap={{ scale: .94 }} key={n.id} className={`nav ${view === n.id ? 'on' : ''} ${n.mob ? '' : 'more'}`} onClick={() => setView(n.id)} aria-label={n.l}>
         {view === n.id && <motion.div layoutId="navpill" className="nav-pill" transition={spring} />}

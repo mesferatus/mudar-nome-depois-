@@ -1060,3 +1060,114 @@ body {
 .kind-criar_tarefa .kind { color: var(--info); } .kind-criar_evento .kind { color: var(--c4); } .kind-concluir .kind, .kind-registrar_feito .kind { color: var(--ok); } .kind-criar_nota .kind { color: var(--warn); }
 @media (max-width: 760px) { .ideas-bar .btn.primary { width: 100%; justify-content: center; } }
 @media (max-width: 899px) { .ideas { overflow: visible; } }
+
+/* ---------- Recibo do dia (impressorinha) ---------- */
+.rc-open { margin-left: auto; border: 1px dashed var(--line); background: var(--card-2); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; padding: 5px 10px; border-radius: 99px; cursor: pointer; }
+.rc-over { align-items: center !important; padding: 16px; }
+.rc { position: relative; width: min(360px, 94vw); max-height: 92vh; display: flex; flex-direction: column; }
+.rc-x { position: absolute; right: -4px; top: -4px; z-index: 3; }
+.rc-printer { position: relative; z-index: 2; }
+.rc-kai { display: flex; justify-content: center; margin-bottom: -12px; position: relative; z-index: 2; }
+.rc-body { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 30%, var(--card-2)), var(--card-2)); border: 1px solid var(--line); border-radius: 26px 26px 14px 14px; padding: 22px 18px 18px; display: flex; align-items: center; gap: 10px; box-shadow: 0 16px 40px rgba(0,0,0,.3), inset 0 2px 0 rgba(255,255,255,.12); }
+.rc-led { width: 9px; height: 9px; border-radius: 50%; background: var(--faint); flex: none; }
+.rc-led.on { background: var(--ok); box-shadow: 0 0 10px var(--ok); animation: rc-blink .5s infinite alternate; }
+@keyframes rc-blink { to { opacity: .4 } }
+.rc-label { flex: 1; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--muted); }
+.rc-btn { border: 0; border-radius: 12px; padding: 9px 14px; background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 700; cursor: pointer; box-shadow: 0 4px 0 color-mix(in srgb, var(--accent) 55%, #000); }
+.rc-btn:disabled { opacity: .6; }
+.rc-slot { height: 10px; margin: -4px 22px 0; background: #000; border-radius: 0 0 8px 8px; opacity: .55; }
+.rc-paper-wrap { margin: -4px 34px 0; overflow: auto; min-height: 0; }
+.rc-paper { background: #fffdf7; color: #2b2622; font-family: 'JetBrains Mono', 'Courier New', monospace; font-size: 12.5px; line-height: 1.55; padding: 0 16px; box-shadow: 0 10px 24px rgba(0,0,0,.25); }
+.rc-paper > div:first-child { padding-top: 14px; }
+.rc-big { font-weight: 800; font-size: 14px; text-align: center; }
+.rc-small { text-align: center; color: #7a6f66; }
+.rc-h { font-weight: 800; margin-top: 2px; letter-spacing: .04em; }
+.rc-sep { color: #b8ada3; text-align: center; overflow: hidden; white-space: nowrap; }
+.rc-l { white-space: pre-wrap; word-break: break-word; }
+.rc-tear { height: 12px; margin: 8px -16px 0; background: linear-gradient(-45deg, transparent 6px, #fffdf7 0) 0 0 / 12px 12px repeat-x, linear-gradient(45deg, transparent 6px, #fffdf7 0) 0 0 / 12px 12px repeat-x; transform: translateY(10px); }
+@media print {
+  body * { visibility: hidden !important; }
+  #recibo, #recibo * { visibility: visible !important; }
+  #recibo { position: absolute; left: 0; top: 0; width: 72mm; box-shadow: none; padding: 0 2mm; font-size: 11px; }
+  .rc-tear { display: none; }
+}
+.rc-over { z-index: 150 !important; background: rgba(0,0,0,.62) !important; backdrop-filter: blur(6px); }
+
+/* ---------- encaixe no PC ---------- */
+@media (min-width: 900px) {
+  /* menu lateral: rola sozinho se não couber (projetos nunca ficam cortados) */
+  .side { overflow-y: auto; scrollbar-width: none; }
+  .side::-webkit-scrollbar { display: none; }
+  .side-foot { padding-left: 64px; min-height: 44px; }
+  /* Kai mora no cantinho do menu lateral, sem cobrir conteúdo */
+  .kai-float { left: 14px; right: auto; bottom: 12px; flex-direction: row; }
+  .app.compact .kai-float { left: 12px; }
+  .app.compact .kai-tip { display: none; }
+  /* gráficos encolhem para caber no cartão */
+  .donut { height: 100%; min-height: 0; }
+  .donut-svg { flex: none; max-height: 100%; width: auto !important; aspect-ratio: 1; }
+  .dash .card-b { min-height: 0; overflow: hidden; }
+}
+@media (min-width: 900px) and (max-height: 860px) {
+  .head.home { display: none; }
+  .dash-top .planner { height: 214px; }
+  .dash { margin-top: 12px; gap: 12px; }
+}
+@media (min-width: 900px) { .planner .pl-body { flex: 1; min-height: 0; } }
+@media (min-width: 900px) { .side { padding-bottom: 72px; } }
+/* Início no PC: o cartão "Hoje" estica até o fim da coluna da direita (hero + Tarefa/Evento/Nota) */
+@media (min-width: 900px) {
+  .dash-top { align-items: stretch; }
+  .dash-top .planner { height: auto !important; min-height: 0; max-height: none; }
+  .dash-top .dash-side { align-content: stretch; grid-template-rows: 1fr auto; }
+  .dash-top .planner .pl-body { flex: 1 1 0; min-height: 0; overflow: auto; }
+}
+@media (min-width: 900px) {
+  .kai-float { left: 0 !important; bottom: 0 !important; width: 239px; padding: 10px 14px; background: linear-gradient(180deg, transparent, var(--panel) 30%); }
+  .app.compact .kai-float { width: auto; background: none; }
+  .side-foot { display: none !important; }
+}
+@media (min-width: 900px) {
+  .kai-float .kai-tip { opacity: 1; transform: none; background: none; border: 0; box-shadow: none; padding: 0; font-size: 12px; color: var(--muted); display: grid; gap: 2px; white-space: normal; }
+  .kai-float .kai-tip b { color: var(--text); }
+  .kai-float .kai-tip small { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--faint); }
+  .kai-float .kai-tip .dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+}
+.rc-sub { color: #8a7f76; font-size: 11.5px; white-space: pre-wrap; }
+.rc-code { text-align: center; font-size: 22px; letter-spacing: -1px; line-height: 1.1; margin: 4px 0; color: #2b2622; font-weight: 300; }
+.rc-l { white-space: pre-wrap; }
+.rc { width: min(390px, 94vw); }
+/* menu lateral mais limpo: + ao lado da logo, atalhos só ao passar o mouse */
+.brand-new { display: none; }
+@media (min-width: 900px) {
+  .side .brand { gap: 8px; }
+  .side .brand b { margin-right: auto; }
+  .brand-new { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; border: 0; background: var(--accent); color: var(--accent-ink); cursor: pointer; box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 30%, transparent); }
+  .app.compact .brand-new { display: none; }
+  .side .nav kbd { opacity: 0; transition: opacity .15s; }
+  .side .nav:hover kbd, .side .search kbd { opacity: 1; }
+}
+/* Kai nas páginas */
+.kai-pg-btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--card-2); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; padding: 3px 10px 3px 6px; border-radius: 99px; cursor: pointer; }
+.kai-pg-btn:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.kai-pmenu { right: 0; left: auto; min-width: 250px; }
+.kai-out { margin: 8px 0 14px; padding: 14px; border-radius: 16px; background: var(--accent-soft); border: 1px dashed color-mix(in srgb, var(--accent) 40%, var(--line)); display: grid; gap: 6px; }
+
+/* ---------- banco de dados: calendário e linha do tempo (estilo AppFlowy) ---------- */
+.db-bar { flex-wrap: wrap; }
+.db-bar .seg { overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+.db-cal-g { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.db-cal-w { padding: 6px 8px; font-size: 11px; font-weight: 700; color: var(--faint); text-transform: uppercase; background: var(--card-2); border-bottom: 1px solid var(--line); }
+.db-cal-d { min-height: 86px; padding: 4px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 3px; min-width: 0; transition: background .15s; }
+.db-cal-d:nth-child(7n) { border-right: 0; }
+.db-cal-d.is-out { opacity: .45; } .db-cal-d.over { background: var(--accent-soft); }
+.db-cal-d.today .db-cal-n { background: var(--accent); color: var(--accent-ink); }
+.db-cal-n { font-size: 11px; font-weight: 700; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; }
+.db-cal-i { border: 0; text-align: left; font: inherit; font-size: 12px; padding: 3px 6px; border-radius: 6px; background: var(--card-2); color: var(--text); cursor: grab; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 3px solid var(--accent); }
+.db-tl { position: relative; border: 1px solid var(--line); border-radius: 14px; padding: 0 0 8px; overflow-x: auto; min-width: 0; }
+.db-tl-h { display: grid; grid-template-columns: repeat(42, minmax(18px, 1fr)); font-size: 10.5px; color: var(--faint); border-bottom: 1px solid var(--line); padding: 6px 0; min-width: 760px; }
+.db-tl-h .wk { border-left: 1px dashed var(--line); padding-left: 3px; }
+.db-tl-r { position: relative; height: 34px; min-width: 760px; }
+.db-tl-bar { position: absolute; top: 5px; height: 24px; transform-origin: left; border: 0; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 12px; background: color-mix(in srgb, var(--accent) 30%, var(--card-2)); color: var(--text); white-space: nowrap; cursor: pointer; }
+.db-tl-today { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--bad); opacity: .6; z-index: 1; }
+@media (max-width: 760px) { .db-cal-d { min-height: 58px; } .db-cal-i { font-size: 10.5px; padding: 2px 4px; } }

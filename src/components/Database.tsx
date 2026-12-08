@@ -55,12 +55,16 @@ export function Database({ db, open }: { db: Note; open: (id: string) => void })
   if (schema.sort) { const { prop, dir } = schema.sort; rows = [...rows].sort((a, b) => { const va = prop === 'title' ? a.title : a.props?.[prop], vb = prop === 'title' ? b.title : b.props?.[prop]; return (va === vb ? 0 : va === undefined ? 1 : vb === undefined ? -1 : va > vb ? 1 : -1) * dir }) }
   const addRow = (props: Note['props'] = {}) => { const n = upsertNote({ title: '', parentId: db.id, icon: '📄', body: '', props }); return n }
   const groupProp = schema.props.find(p => p.type === 'select')
+  const dateProp = schema.props.find(p => p.type === 'date')
+  const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1) })
+  const [dragTo, setDragTo] = useState<string | null>(null)
+  const addDateProp = () => setSchema({ props: [...schema.props, { id: 'p' + Date.now().toString(36), name: 'Data', type: 'date' }] })
   const sortBy = (pid: string) => setSchema({ sort: schema.sort?.prop === pid ? (schema.sort.dir === 1 ? { prop: pid, dir: -1 } : undefined) : { prop: pid, dir: 1 } })
   const arrow = (pid: string) => schema.sort?.prop === pid ? (schema.sort.dir === 1 ? ' ↑' : ' ↓') : ''
 
   return <div className="db">
     <div className="db-bar">
-      <Seg value={schema.view} onChange={(v: DbView) => setSchema({ view: v })} options={[{ v: 'table', l: '▦ Tabela' }, { v: 'board', l: '▥ Quadro' }, { v: 'gallery', l: '▣ Galeria' }, { v: 'list', l: '☰ Lista' }]} />
+      <Seg value={schema.view} onChange={(v: DbView) => setSchema({ view: v })} options={[{ v: 'table', l: '▦ Tabela' }, { v: 'board', l: '▥ Quadro' }, { v: 'gallery', l: '▣ Galeria' }, { v: 'list', l: '☰ Lista' }, { v: 'calendar', l: '📅 Calendário' }, { v: 'timeline', l: '⟿ Linha do tempo' }]} />
       <span style={{ flex: 1 }} />
       <input className="input" style={{ width: 170, height: 34 }} placeholder="Filtrar…" value={q} onChange={e => setQ(e.target.value)} />
       <button className="btn sm primary" onClick={() => addRow()}><Icon n="plus" s={14} /> Novo</button>
@@ -121,6 +125,47 @@ export function Database({ db, open }: { db: Note; open: (id: string) => void })
       </motion.div>)}
       <button className="db-new" onClick={() => addRow()}>+ Nova linha</button>
     </div>}
-    {!rows.length && schema.view !== 'board' && <div className="muted" style={{ padding: '10px 4px', fontSize: 13 }}>{q ? 'Nada encontrado.' : 'Vazio — clique em "+ Novo" para criar a primeira linha.'}</div>}
+    {(schema.view === 'calendar' || schema.view === 'timeline') && !dateProp && <Empty icon="cal" text="Para ver no calendário, o banco precisa de uma propriedade de Data" action="Adicionar Data" onAction={addDateProp} />}
+
+    {schema.view === 'calendar' && dateProp && (() => {
+      const first = new Date(month), start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7))
+      const days = Array.from({ length: 42 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return d })
+      const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+      const today = iso(new Date())
+      return <div className="db-cal">
+        <div className="row" style={{ gap: 8, marginBottom: 8 }}>
+          <button className="btn sm ghost" onClick={() => setMonth(m => new Date(m.getFullYear(), m.getMonth() - 1, 1))}>‹</button>
+          <b>{(m => m[0].toUpperCase() + m.slice(1))(month.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }))}</b>
+          <button className="btn sm ghost" onClick={() => setMonth(m => new Date(m.getFullYear(), m.getMonth() + 1, 1))}>›</button>
+          <span className="muted" style={{ fontSize: 12, marginLeft: 'auto' }}>pela propriedade “{dateProp.name}” · arraste para mudar a data</span>
+        </div>
+        <div className="db-cal-g">{['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'].map(w => <span key={w} className="db-cal-w">{w}</span>)}
+          {days.map(d => { const ds = iso(d), items = rows.filter(r => r.props?.[dateProp.id] === ds)
+            return <div key={ds} className={`db-cal-d ${d.getMonth() !== month.getMonth() ? 'is-out' : ''} ${ds === today ? 'today' : ''} ${dragTo === ds ? 'over' : ''}`}
+              onDragOver={e => { e.preventDefault(); setDragTo(ds) }} onDragLeave={() => setDragTo(null)}
+              onDrop={() => { if (dragRow) { const r = rows.find(x => x.id === dragRow); if (r) setVal(r, dateProp.id, ds) } setDragRow(null); setDragTo(null) }}
+              onDoubleClick={() => { const n = addRow({ [dateProp.id]: ds }); open(n.id) }}>
+              <span className="db-cal-n">{d.getDate()}</span>
+              {items.map(r => <motion.button layout key={r.id} draggable onDragStart={() => setDragRow(r.id)} className="db-cal-i" onClick={() => open(r.id)}>{r.icon ?? '📄'} {r.title || 'Sem título'}</motion.button>)}
+            </div> })}
+        </div>
+      </div>
+    })()}
+
+    {schema.view === 'timeline' && dateProp && (() => {
+      const dated = rows.filter(r => r.props?.[dateProp.id]).sort((a, b) => String(a.props![dateProp.id]).localeCompare(String(b.props![dateProp.id])))
+      const base = new Date(); base.setDate(base.getDate() - 7); base.setHours(12)
+      const days = Array.from({ length: 42 }, (_, i) => { const d = new Date(base); d.setDate(base.getDate() + i); return d })
+      const idx = (ds: string) => Math.round((new Date(ds + 'T12:00').getTime() - base.getTime()) / 864e5)
+      return <div className="db-tl">
+        <div className="db-tl-h">{days.map((d, i) => <span key={i} className={d.getDay() === 1 ? 'wk' : ''}>{d.getDay() === 1 || i === 0 ? `${d.getDate()}/${d.getMonth() + 1}` : ''}</span>)}</div>
+        <div className="db-tl-today" style={{ left: `calc(${(7 / 42) * 100}% + 3px)` }} />
+        {dated.map(r => { const i = idx(String(r.props![dateProp.id])); if (i < 0 || i > 41) return null
+          return <div key={r.id} className="db-tl-r"><motion.button layout className="db-tl-bar" style={{ left: `${(i / 42) * 100}%` }} onClick={() => open(r.id)} initial={{ scaleX: 0 }} animate={{ scaleX: 1 }}>{r.icon ?? '📄'} {r.title || 'Sem título'}</motion.button></div> })}
+        {!dated.length && <div className="muted" style={{ padding: 12 }}>Nenhuma linha com data nas próximas semanas.</div>}
+      </div>
+    })()}
+
+    {!rows.length && !['board', 'calendar', 'timeline'].includes(schema.view) && <div className="muted" style={{ padding: '10px 4px', fontSize: 13 }}>{q ? 'Nada encontrado.' : 'Vazio — clique em "+ Novo" para criar a primeira linha.'}</div>}
   </div>
 }

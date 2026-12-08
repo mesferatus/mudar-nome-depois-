@@ -4,8 +4,8 @@ import { useEffect, useId, useRef, useState } from 'react'
 export function Donut({ parts, size = 150, label, sub }: { parts: { v: number; c: string; l: string }[]; size?: number; label: string; sub: string }) {
   const total = parts.reduce((s, p) => s + p.v, 0) || 1, r = size / 2 - 12, C = 2 * Math.PI * r
   let acc = 0
-  return <div className="row" style={{ gap: 20 }}>
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+  return <div className="row donut" style={{ gap: 20 }}>
+    <svg viewBox={`0 0 ${size} ${size}`} style={{ width: size, height: size }} className="donut-svg">
       <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--hover)" strokeWidth={14} />
       {parts.map((p, i) => {
         const len = (p.v / total) * C, off = acc; acc += len
@@ -38,7 +38,7 @@ export function Burndown({ points, h = 160 }: { points: { ideal: number; real: n
   const ideal = points.map((p, i) => `${i ? 'L' : 'M'}${x(i)},${y(p.ideal)}`).join('')
   const realPts = points.map((p, i) => [i, p.real] as const).filter(([, v]) => v !== null)
   const real = realPts.map(([i, v], k) => `${k ? 'L' : 'M'}${x(i)},${y(v!)}`).join('')
-  return <svg viewBox={`0 0 ${w} ${h}`} width="100%" height={h} preserveAspectRatio="none">
+  return <svg viewBox={`0 0 ${w} ${h}`} width="100%" height="100%" style={{ maxHeight: h, minHeight: 60, display: "block" }} preserveAspectRatio="none">
     {[0, .5, 1].map(f => <line key={f} x1="0" x2={w} y1={y(max * f)} y2={y(max * f)} stroke="var(--line)" strokeDasharray="3 4" />)}
     <path d={ideal} stroke="var(--faint)" strokeDasharray="5 5" fill="none" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
     <motion.path d={real} stroke="var(--accent)" fill="none" strokeWidth="2.5" vectorEffect="non-scaling-stroke" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.1, ease: [.2, .8, .2, 1] }} />
