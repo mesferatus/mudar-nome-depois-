@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useStore } from '../lib/store'
 import { Btn, Card, Icon, Page, spring } from '../components/ui'
 import { applyActions, describe, type Action } from '../lib/ai'
+import { Receipt } from '../components/Receipt'
 import { KaiFace, kaiLevel, KAI_LEVELS, type Mood } from '../components/Kai'
 import { INTENTS, kai, norm, runIntent, type KaiReply } from '../lib/kai'
 
@@ -16,6 +17,7 @@ export default function Assistant() {
   const [input, setInput] = useState('')
   const [typing, setTyping] = useState(false)
   const [mood, setMood] = useState<Mood>('happy')
+  const [rc, setRc] = useState(false)
   const [checked, setChecked] = useState<Record<string, boolean>>({})
   const end = useRef<HTMLDivElement>(null)
   const lastMiss = useRef<string | null>(null) // última frase que ela não entendeu
@@ -35,6 +37,7 @@ export default function Assistant() {
   const push = (m: Msg) => setMsgs(all => { if (m.acoes?.length) setChecked(c => ({ ...c, ...Object.fromEntries(m.acoes!.map((_, i) => [`${all.length}:${i}`, true])) })); return [...all, m] })
   const answer = (r: KaiReply, pergunta: string) => {
     if (r.tema) setSettings({ theme: r.tema })
+    if (r.recibo) setTimeout(() => setRc(true), 600)
     setTyping(true); setMood('think')
     setTimeout(() => { setTyping(false); setMood(r.naoEntendi ? 'wow' : 'happy'); push({ role: 'assistant', content: r.texto, acoes: r.acoes, sugestoes: r.sugestoes, pergunta }) }, 320)
   }
@@ -74,6 +77,7 @@ export default function Assistant() {
   }
 
   return <Page>
+    <Receipt open={rc} close={() => setRc(false)} />
     <div className="head"><div><h1>Kai</h1><p>Sua assistente de bolso: entende pedidos do dia a dia, aprende com você e evolui com o uso.</p></div></div>
     <div className="ai">
       <div className="ai-chat card">

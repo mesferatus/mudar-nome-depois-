@@ -1060,3 +1060,35 @@ body {
 .kind-criar_tarefa .kind { color: var(--info); } .kind-criar_evento .kind { color: var(--c4); } .kind-concluir .kind, .kind-registrar_feito .kind { color: var(--ok); } .kind-criar_nota .kind { color: var(--warn); }
 @media (max-width: 760px) { .ideas-bar .btn.primary { width: 100%; justify-content: center; } }
 @media (max-width: 899px) { .ideas { overflow: visible; } }
+
+/* ---------- Recibo do dia (impressorinha) ---------- */
+.rc-open { margin-left: auto; border: 1px dashed var(--line); background: var(--card-2); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; padding: 5px 10px; border-radius: 99px; cursor: pointer; }
+.rc-over { align-items: center !important; padding: 16px; }
+.rc { position: relative; width: min(360px, 94vw); max-height: 92vh; display: flex; flex-direction: column; }
+.rc-x { position: absolute; right: -4px; top: -4px; z-index: 3; }
+.rc-printer { position: relative; z-index: 2; }
+.rc-kai { display: flex; justify-content: center; margin-bottom: -12px; position: relative; z-index: 2; }
+.rc-body { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 30%, var(--card-2)), var(--card-2)); border: 1px solid var(--line); border-radius: 26px 26px 14px 14px; padding: 22px 18px 18px; display: flex; align-items: center; gap: 10px; box-shadow: 0 16px 40px rgba(0,0,0,.3), inset 0 2px 0 rgba(255,255,255,.12); }
+.rc-led { width: 9px; height: 9px; border-radius: 50%; background: var(--faint); flex: none; }
+.rc-led.on { background: var(--ok); box-shadow: 0 0 10px var(--ok); animation: rc-blink .5s infinite alternate; }
+@keyframes rc-blink { to { opacity: .4 } }
+.rc-label { flex: 1; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--muted); }
+.rc-btn { border: 0; border-radius: 12px; padding: 9px 14px; background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 700; cursor: pointer; box-shadow: 0 4px 0 color-mix(in srgb, var(--accent) 55%, #000); }
+.rc-btn:disabled { opacity: .6; }
+.rc-slot { height: 10px; margin: -4px 22px 0; background: #000; border-radius: 0 0 8px 8px; opacity: .55; }
+.rc-paper-wrap { margin: -4px 34px 0; overflow: auto; min-height: 0; }
+.rc-paper { background: #fffdf7; color: #2b2622; font-family: 'JetBrains Mono', 'Courier New', monospace; font-size: 12.5px; line-height: 1.55; padding: 0 16px; box-shadow: 0 10px 24px rgba(0,0,0,.25); }
+.rc-paper > div:first-child { padding-top: 14px; }
+.rc-big { font-weight: 800; font-size: 14px; text-align: center; }
+.rc-small { text-align: center; color: #7a6f66; }
+.rc-h { font-weight: 800; margin-top: 2px; letter-spacing: .04em; }
+.rc-sep { color: #b8ada3; text-align: center; overflow: hidden; white-space: nowrap; }
+.rc-l { white-space: pre-wrap; word-break: break-word; }
+.rc-tear { height: 12px; margin: 8px -16px 0; background: linear-gradient(-45deg, transparent 6px, #fffdf7 0) 0 0 / 12px 12px repeat-x, linear-gradient(45deg, transparent 6px, #fffdf7 0) 0 0 / 12px 12px repeat-x; transform: translateY(10px); }
+@media print {
+  body * { visibility: hidden !important; }
+  #recibo, #recibo * { visibility: visible !important; }
+  #recibo { position: absolute; left: 0; top: 0; width: 72mm; box-shadow: none; padding: 0 2mm; font-size: 11px; }
+  .rc-tear { display: none; }
+}
+.rc-over { z-index: 150 !important; background: rgba(0,0,0,.62) !important; backdrop-filter: blur(6px); }

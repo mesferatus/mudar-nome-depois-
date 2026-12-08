@@ -24,6 +24,7 @@ export interface KaiReply {
   naoEntendi?: boolean
   sugestoes?: { id: string; label: string }[]
   tema?: string
+  recibo?: boolean
 }
 
 export const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^\w\s#!~:/-]/g, ' ').replace(/\s+/g, ' ').trim()
@@ -150,6 +151,8 @@ export const INTENTS: Intent[] = [
       const hits = d.notes.filter(n => !n.trashed && q.some(w => norm(n.title + ' ' + n.body).includes(w))).slice(0, 6)
       return { acoes: [], texto: hits.length ? `Achei nas notas:\n${list(hits.map(n => `${n.icon ?? '📄'} ${n.title}`), '')}` : `Não achei nada sobre “${q.join(' ')}” nas notas.` }
     } },
+  { id: 'recibo', label: 'Imprimir o recibo do dia', exemplo: 'imprime meu dia', peso: 2, regras: [/\b(imprime|imprimir|imprima|recibo|maquina de escrever|resumo do dia)\b/],
+    run: () => ({ acoes: [], recibo: true, texto: 'Ligando a impressorinha… 🧾✨' }) },
   { id: 'tema', label: 'Trocar o tema', exemplo: 'muda o tema para morango', regras: [/\b(tema|cor do app|visual)\b/],
     run: ({ n }) => {
       const T: Record<string, string> = { cafe: 'cafe', vinho: 'vinho', oliva: 'oliva', noite: 'noite', creme: 'creme', morango: 'morango', nuvem: 'nuvem', jardim: 'jardim', lavanda: 'lavanda', bruxinha: 'bruxinha', gotico: 'gotico', abobora: 'abobora' }

@@ -35,6 +35,7 @@ describe('Kai (regras)', () => {
     expect(kai(d, 'por onde eu começo?', [], now).texto).toMatch(/1\. Relatório/)
     expect(kai(d, 'procura notas sobre estoque', [], now).texto).toContain('Ideias de estoque')
     expect(kai(d, 'muda o tema para morango', [], now).tema).toBe('morango')
+    expect(kai(d, 'imprime meu dia', [], now).recibo).toBe(true)
   })
   it('não entende → sugere; depois de ensinar, entende frases parecidas', () => {
     const r = kai(d, 'bora ver meus pepinos', [], now)
