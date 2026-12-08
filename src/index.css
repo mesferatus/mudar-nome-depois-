@@ -1152,3 +1152,22 @@ body {
 .kai-pg-btn:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 .kai-pmenu { right: 0; left: auto; min-width: 250px; }
 .kai-out { margin: 8px 0 14px; padding: 14px; border-radius: 16px; background: var(--accent-soft); border: 1px dashed color-mix(in srgb, var(--accent) 40%, var(--line)); display: grid; gap: 6px; }
+
+/* ---------- banco de dados: calendário e linha do tempo (estilo AppFlowy) ---------- */
+.db-bar { flex-wrap: wrap; }
+.db-bar .seg { overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+.db-cal-g { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.db-cal-w { padding: 6px 8px; font-size: 11px; font-weight: 700; color: var(--faint); text-transform: uppercase; background: var(--card-2); border-bottom: 1px solid var(--line); }
+.db-cal-d { min-height: 86px; padding: 4px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 3px; min-width: 0; transition: background .15s; }
+.db-cal-d:nth-child(7n) { border-right: 0; }
+.db-cal-d.is-out { opacity: .45; } .db-cal-d.over { background: var(--accent-soft); }
+.db-cal-d.today .db-cal-n { background: var(--accent); color: var(--accent-ink); }
+.db-cal-n { font-size: 11px; font-weight: 700; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; }
+.db-cal-i { border: 0; text-align: left; font: inherit; font-size: 12px; padding: 3px 6px; border-radius: 6px; background: var(--card-2); color: var(--text); cursor: grab; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 3px solid var(--accent); }
+.db-tl { position: relative; border: 1px solid var(--line); border-radius: 14px; padding: 0 0 8px; overflow-x: auto; min-width: 0; }
+.db-tl-h { display: grid; grid-template-columns: repeat(42, minmax(18px, 1fr)); font-size: 10.5px; color: var(--faint); border-bottom: 1px solid var(--line); padding: 6px 0; min-width: 760px; }
+.db-tl-h .wk { border-left: 1px dashed var(--line); padding-left: 3px; }
+.db-tl-r { position: relative; height: 34px; min-width: 760px; }
+.db-tl-bar { position: absolute; top: 5px; height: 24px; transform-origin: left; border: 0; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 12px; background: color-mix(in srgb, var(--accent) 30%, var(--card-2)); color: var(--text); white-space: nowrap; cursor: pointer; }
+.db-tl-today { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--bad); opacity: .6; z-index: 1; }
+@media (max-width: 760px) { .db-cal-d { min-height: 58px; } .db-cal-i { font-size: 10.5px; padding: 2px 4px; } }
