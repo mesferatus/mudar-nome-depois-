@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseReply, applyActions, buildContext, describe as desc } from '../lib/ai'
+import { applyActions, describe as desc } from '../lib/ai'
 import type { Data } from '../lib/types'
 
 const data = {
@@ -8,20 +8,6 @@ const data = {
   settings: { theme: 'cafe', userName: 'Ana', weekStart: 1, autoExcel: true, autoCloud: true },
   tasks: [{ id: 'abc123xyz', title: 'Dashboard OTIF', status: 'todo', priority: 'alta', tags: [], createdAt: '', due: '2026-11-20', projectId: 'p1', estimate: 6 }],
 } as Data
-
-describe('leitura da resposta da IA', () => {
-  it('JSON dentro de ```json``` com texto em volta (estilo Copilot)', () => {
-    const r = parseReply('Claro! Aqui está:\n```json\n{"resposta":"Fiz um plano","acoes":[{"tipo":"mover_prazo","id":"abc123","prazo":"2026-11-28"}]}\n```\nAbraço')
-    expect(r.resposta).toBe('Fiz um plano'); expect(r.acoes).toHaveLength(1)
-  })
-  it('descarta ações inválidas e aceita texto puro', () => {
-    expect(parseReply('{"resposta":"ok","acoes":[{"tipo":"mover_prazo","id":"x","prazo":"amanhã"},{"tipo":"apagar_tudo"}]}').acoes).toHaveLength(0)
-    expect(parseReply('Só uma resposta em texto.')).toEqual({ resposta: 'Só uma resposta em texto.', acoes: [] })
-  })
-  it('evento com fim antes do início é recusado', () => {
-    expect(parseReply('{"acoes":[{"tipo":"criar_evento","titulo":"x","data":"2026-11-26","inicio":"15:00","fim":"14:00"}]}').acoes).toHaveLength(0)
-  })
-})
 
 describe('aplicar ações', () => {
   const out = applyActions(data, [
@@ -40,10 +26,4 @@ describe('aplicar ações', () => {
     expect(data.tasks[0].due).toBe('2026-11-20') // original intacto
   })
   it('descreve para conferir', () => { expect(desc(data, { tipo: 'concluir', id: 'abc123' })).toBe('Concluir “Dashboard OTIF”') })
-})
-
-describe('contexto', () => {
-  it('contexto traz tarefas com id curto e agenda', () => {
-    const c = buildContext(data); expect(c).toContain('abc123 | Dashboard OTIF | BI Logística'); expect(c).toContain('Projetos: BI Logística')
-  })
 })

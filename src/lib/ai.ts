@@ -1,12 +1,8 @@
 import type { Data, Priority, Task, CalEvent, Note } from './types'
-import { iso, addDays, WD, fmt } from './date'
-import { metrics } from './metrics'
-import { eventsOn } from './recur'
+import { iso, fmt } from './date'
 
 /*
- * Assistente do Kairotec — sem custo e sem treinar nada:
- *  • Copilot da empresa: o app monta o texto, você cola no Copilot e cola a resposta de volta
- * A IA nunca altera nada sozinha: ela devolve "ações" e você aprova.
+ * Ações que a Kai propõe. Nada muda sozinho: você confere e aprova.
  */
 
 export type Action =
@@ -16,80 +12,6 @@ export type Action =
   | { tipo: 'subtarefas'; id: string; itens: string[] }
   | { tipo: 'criar_evento'; titulo: string; data: string; inicio: string; fim: string }
   | { tipo: 'criar_nota'; titulo: string; conteudo: string }
-export interface Reply { resposta: string; acoes: Action[] }
-
-const short = (id: string) => id.slice(0, 6)
-
-/** Resumo compacto dos seus dados para a IA (sem expor tudo de uma vez). */
-export function buildContext(d: Data, opts: { notas?: boolean } = {}) {
-  const today = iso(new Date()), m = metrics(d), P = (id?: string) => d.projects.find(p => p.id === id)?.name ?? '—'
-  const open = d.tasks.filter(t => t.status !== 'done').sort((a, b) => (a.due ?? '9').localeCompare(b.due ?? '9')).slice(0, 40)
-  const week = Array.from({ length: 7 }, (_, i) => iso(addDays(new Date(), i)))
-  const lines = [
-    `Hoje: ${WD[new Date().getDay()]} ${today}. Usuária: ${d.settings.userName || 'a usuária'}, técnica de logística (BI, Power BI, dados).`,
-    `Projetos: ${d.projects.map(p => p.name).join(', ') || 'nenhum'}.`,
-    `Indicadores: ${m.open} tarefas abertas, ${m.overdue} atrasadas, ${m.atRisk.length} em risco, ${m.onTimeRate}% entregues no prazo, ${m.openHours}h estimadas em aberto.`,
-    '', 'TAREFAS ABERTAS (id | título | projeto | status | prioridade | prazo | horas est.):',
-    ...open.map(t => `${short(t.id)} | ${t.title} | ${P(t.projectId)} | ${t.status} | ${t.priority} | ${t.due ?? '—'} | ${t.estimate ?? '—'}${t.checklist?.length ? ` | checklist ${t.checklist.filter(c => c.done).length}/${t.checklist.length}` : ''}`),
-    '', 'AGENDA DOS PRÓXIMOS 7 DIAS:',
-    ...week.flatMap(ds => eventsOn(d.events, ds).sort((a, b) => a.start.localeCompare(b.start)).map(e => `${ds} ${e.start}-${e.end} ${e.title}`)),
-  ]
-  if (opts.notas) {
-    const recent = [...d.notes].filter(n => !n.trashed && !n.db).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 5)
-    lines.push('', 'NOTAS RECENTES:', ...recent.map(n => `## ${n.title}\n${n.body.slice(0, 1200)}`))
-  }
-  return lines.join('\n')
-}
-
-export const SYSTEM = `Você é o assistente do Kairotec, um planner pessoal. Responda em português do Brasil, de forma curta e prática.
-Responda SEMPRE apenas com um JSON neste formato:
-{"resposta": "texto para a usuária", "acoes": [ ... ]}
-Ações possíveis (use só quando fizer sentido; os ids são os 6 primeiros caracteres mostrados):
-{"tipo":"criar_tarefa","titulo":"...","prazo":"AAAA-MM-DD","projeto":"nome do projeto","prioridade":"baixa|media|alta","horas":2}
-{"tipo":"mover_prazo","id":"abc123","prazo":"AAAA-MM-DD"}
-{"tipo":"concluir","id":"abc123"}
-{"tipo":"subtarefas","id":"abc123","itens":["passo 1","passo 2"]}
-{"tipo":"criar_evento","titulo":"Foco: ...","data":"AAAA-MM-DD","inicio":"HH:MM","fim":"HH:MM"}
-{"tipo":"criar_nota","titulo":"...","conteudo":"texto em markdown"}
-Nunca invente ids. Evite marcar eventos por cima de reuniões existentes. Fins de semana são livres.`
-
-export const PRESETS = [
-  { l: '🗓 Planejar minha semana', p: 'Monte um plano para a minha semana: distribua blocos de foco nos horários livres (8h-17h) para as tarefas mais urgentes, sem conflitar com as reuniões.' },
-  { l: '⚠️ O que está em risco?', p: 'Quais entregas estão atrasadas ou em risco? Sugira novos prazos realistas e o que priorizar hoje.' },
-  { l: '✂️ Quebrar entrega em passos', p: 'Escolha a tarefa aberta mais complexa (mais horas) e quebre em subtarefas práticas.' },
-  { l: '📝 Notas → tarefas', p: 'Leia minhas notas recentes e transforme os próximos passos e pendências em tarefas com prazo.', notas: true },
-  { l: '📊 Status para o gestor', p: 'Escreva um status semanal curto (feito, próximos passos, riscos) e salve como nota.' },
-]
-
-/** Lê a resposta da IA (aceita JSON solto, dentro de ```json``` ou com texto em volta). */
-export function parseReply(text: string): Reply {
-  const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/)
-  const raw = fence ? fence[1] : text
-  const a = raw.indexOf('{'), b = raw.lastIndexOf('}')
-  if (a >= 0 && b > a) {
-    try {
-      const j = JSON.parse(raw.slice(a, b + 1))
-      const acoes = Array.isArray(j.acoes) ? j.acoes.filter(validAction) : []
-      return { resposta: String(j.resposta ?? j.answer ?? '').trim() || (acoes.length ? 'Aqui está o que sugiro:' : ''), acoes }
-    } catch { /* cai no texto puro */ }
-  }
-  return { resposta: text.trim(), acoes: [] }
-}
-const isDate = (s: unknown) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s)
-const isTime = (s: unknown) => typeof s === 'string' && /^\d{2}:\d{2}$/.test(s)
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function validAction(x: any): x is Action {
-  if (!x || typeof x !== 'object') return false
-  switch (x.tipo) {
-    case 'criar_tarefa': return typeof x.titulo === 'string' && x.titulo.trim() !== '' && (x.prazo === undefined || isDate(x.prazo))
-    case 'mover_prazo': return typeof x.id === 'string' && isDate(x.prazo)
-    case 'concluir': return typeof x.id === 'string'
-    case 'subtarefas': return typeof x.id === 'string' && Array.isArray(x.itens) && x.itens.length > 0
-    case 'criar_evento': return typeof x.titulo === 'string' && isDate(x.data) && isTime(x.inicio) && isTime(x.fim) && x.fim > x.inicio
-    case 'criar_nota': return typeof x.titulo === 'string' && typeof x.conteudo === 'string'
-    default: return false
-  }
-}
 
 const findTask = (d: Data, id: string) => d.tasks.find(t => t.id === id || t.id.startsWith(id))
 
@@ -127,7 +49,3 @@ export function applyActions(d: Data, acoes: Action[]): Data {
   }
   return { ...d, tasks, events, notes, updatedAt: now }
 }
-
-/** Texto pronto para colar no Copilot da empresa. */
-export const copilotPrompt = (d: Data, pedido: string, notas = false) =>
-  `${SYSTEM}\n\n--- MEUS DADOS ---\n${buildContext(d, { notas })}\n\n--- PEDIDO ---\n${pedido}\n\nResponda só com o JSON.`
