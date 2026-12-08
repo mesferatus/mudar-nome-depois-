@@ -187,3 +187,50 @@ export function kai(d: Data, text: string, taught: Taught[] = [], now = new Date
 export const runIntent = (id: string, d: Data, text: string, now = new Date()): KaiReply => {
   const i = INTENTS.find(x => x.id === id)!; return { ...i.run({ d, text, n: norm(text), now }), intent: id }
 }
+
+/*
+ * Organizar um "despejo" de ideias (falado ou digitado).
+ * Quebra em frases e, para cada uma, decide por regras:
+ *  • "fiz / terminei / entreguei X"     → conclui a tarefa X (ou registra como feito)
+ *  • "preciso / tenho que / lembrar X"  → nova tarefa (com data, se tiver)
+ *  • "reunião / call ... amanhã 14h"    → novo evento
+ *  • o resto                             → vai para a nota de ideias
+ */
+export interface Organized { acoes: Action[]; ideias: string[]; resumo: string }
+const DONE_RE = /^(eu\s+)?(ja\s+)?(fiz|terminei|finalizei|conclui|acabei|entreguei|mandei|enviei|resolvi|revisei|atualizei|montei|publiquei)\b/
+const TODO_RE = /^(eu\s+)?(preciso|tenho que|tenho de|devo|vou|lembrar de|lembrar|nao esquecer de|nao esquecer|falta|fazer|quero)\b/
+const EVENT_RE = /\b(reuniao|call|meet|encontro|alinhamento|daily|consulta|apresentacao)\b/
+
+export function splitIdeas(text: string) {
+  return text.replace(/\r/g, '').split(/(?:[.;?\n]+|!+(?=\s|$)|\s+(?:e depois|depois disso|alem disso|tambem|e tambem|ai depois)\s+)/i)
+    .map(s => s.replace(/^[\s,\-•*]+|[\s,]+$/g, '').replace(/^(e|ah|tipo|entao|bom|ok)\s+/i, '').trim()).filter(s => s.length > 2)
+}
+
+export function organize(d: Data, text: string, now = new Date()): Organized {
+  const acoes: Action[] = [], ideias: string[] = []
+  let feitos = 0, tarefas = 0, eventos = 0
+  for (const f0 of splitIdeas(text)) {
+    const frase = f0.replace(/^(hoje|ontem|agora|de manh[aã]|[aà] tarde|mais cedo|j[aá])\s+/i, '')
+    const n = norm(frase)
+    if (DONE_RE.test(n)) {
+      const rest = frase.replace(/^\s*(eu\s+)?(j[aá]\s+)?\S+\s*/i, '')
+      const t = findTaskByText(d, rest), already = !t && findTaskByText(d, rest, false)
+      if (t) acoes.push({ tipo: 'concluir', id: t.id }); else if (!already || already.status !== 'done') acoes.push({ tipo: 'registrar_feito', titulo: cap(rest || frase) })
+      feitos++; continue
+    }
+    const p = parseQuick(clean(frase), d.projects, now)
+    if (EVENT_RE.test(n) && p.start) {
+      const inicio = p.start, fim = p.end ?? `${String(Math.min(23, +inicio.slice(0, 2) + 1)).padStart(2, '0')}:${inicio.slice(3)}`
+      acoes.push({ tipo: 'criar_evento', titulo: cap(p.title || frase), data: p.date ?? today(now), inicio, fim }); eventos++; continue
+    }
+    if (TODO_RE.test(n) || p.date || p.priority) {
+      const titulo = cap((p.title || frase).replace(/^(eu\s+)?(preciso|tenho que|tenho de|devo|vou|lembrar de|lembrar|n[aã]o esquecer de|n[aã]o esquecer|falta|fazer|quero)\s+/i, ''))
+      acoes.push({ tipo: 'criar_tarefa', titulo, prazo: p.date, prioridade: p.priority, horas: p.estimate, projeto: P(d, p.projectId) }); tarefas++; continue
+    }
+    ideias.push(cap(frase))
+  }
+  if (ideias.length) acoes.push({ tipo: 'criar_nota', titulo: `Ideias · ${fmt(today(now))}`, conteudo: `# Ideias · ${fmt(today(now))}\n\n${ideias.map(i => `- ${i}`).join('\n')}` })
+  const partes = [feitos && plural(feitos, 'coisa feita', 'coisas feitas'), tarefas && plural(tarefas, 'tarefa nova', 'tarefas novas'), eventos && plural(eventos, 'compromisso', 'compromissos'), ideias.length && plural(ideias.length, 'ideia guardada', 'ideias guardadas')].filter(Boolean)
+  return { acoes, ideias, resumo: partes.length ? `Entendi ${partes.join(', ')}.` : 'Não achei nada para organizar.' }
+}
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)

@@ -10,6 +10,8 @@ const P: Record<string, string> = {
   grid: 'M3 4h18v16H3zM3 9h18M3 14h18M9 4v16M15 4v16',
   board: 'M4 4h5v16H4zM10 4h5v10h-5zM16 4h4v13h-4z',
   note: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5',
+  mic: 'M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3',
+  bulb: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z',
   spark: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z',
   chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
   bolt: 'M13 2L4 14h7l-1 8 9-12h-7z',

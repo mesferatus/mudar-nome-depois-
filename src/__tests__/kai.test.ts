@@ -45,3 +45,17 @@ describe('Kai (regras)', () => {
     expect(runIntent('atrasadas', d, 'bora ver meus pepinos', now).texto).toContain('Relatório')
   })
 })
+
+describe('Kai organiza ideias', () => {
+  it('separa feito, tarefa, evento e ideia', async () => {
+    const { organize } = await import('../lib/kai')
+    const r = organize(d, 'Hoje terminei o dashboard. Preciso mandar o relatório para o gestor sexta; reunião com fornecedor amanhã 14h. Ideia: usar curva ABC no estoque', now)
+    expect(r.acoes).toEqual(expect.arrayContaining([
+      { tipo: 'concluir', id: 't2' },
+      expect.objectContaining({ tipo: 'criar_tarefa', prazo: '2026-11-27' }),
+      expect.objectContaining({ tipo: 'criar_evento', data: '2026-11-26', inicio: '14:00' }),
+      expect.objectContaining({ tipo: 'criar_nota' }),
+    ]))
+    expect(r.ideias[0]).toMatch(/curva ABC/)
+  })
+})

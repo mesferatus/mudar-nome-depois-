@@ -1042,3 +1042,21 @@ body {
 .input:focus { box-shadow: 0 0 0 4px var(--accent-soft); }
 @media (prefers-reduced-motion: reduce) { .nav.on .ico { animation: none } .tcard:hover, .dash .card:hover { transform: none } }
 @media (max-width: 899px) { .dash-side { margin-top: 14px; } }
+
+/* ---------- Ideias ---------- */
+.ideas { display: grid; gap: 16px; max-width: 900px; width: 100%; margin: 0 auto; overflow: auto; min-height: 0; padding-bottom: 110px; }
+.ideas-box { padding: 14px; }
+.ideas-in { position: relative; }
+.ideas-in textarea { width: 100%; min-height: 220px; resize: vertical; font-size: 16px; line-height: 1.6; padding: 16px; border-radius: 16px; }
+.ideas-rec { position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 6px; background: var(--card-2); border: 1px solid var(--line); padding: 6px 12px; border-radius: 99px; font-size: 13px; }
+.ideas-rec i { width: 3px; height: 14px; border-radius: 3px; background: var(--accent); display: block; }
+.ideas-bar { margin-top: 12px; gap: 12px; align-items: center; }
+.mic { position: relative; width: 56px; height: 56px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; cursor: pointer; box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 35%, transparent); }
+.mic.on { background: var(--bad); color: #fff; }
+.mic-ring { position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--bad); }
+.ideas-plan { display: grid; gap: 8px; }
+.ideas-plan .ai-act { align-items: center; }
+.ideas-plan .kind { font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--card-2); color: var(--muted); white-space: nowrap; }
+.kind-criar_tarefa .kind { color: var(--info); } .kind-criar_evento .kind { color: var(--c4); } .kind-concluir .kind, .kind-registrar_feito .kind { color: var(--ok); } .kind-criar_nota .kind { color: var(--warn); }
+@media (max-width: 760px) { .ideas-bar .btn.primary { width: 100%; justify-content: center; } }
+@media (max-width: 899px) { .ideas { overflow: visible; } }

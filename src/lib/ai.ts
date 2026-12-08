@@ -12,6 +12,7 @@ export type Action =
   | { tipo: 'subtarefas'; id: string; itens: string[] }
   | { tipo: 'criar_evento'; titulo: string; data: string; inicio: string; fim: string }
   | { tipo: 'criar_nota'; titulo: string; conteudo: string }
+  | { tipo: 'registrar_feito'; titulo: string; projeto?: string }
 
 const findTask = (d: Data, id: string) => d.tasks.find(t => t.id === id || t.id.startsWith(id))
 
@@ -25,6 +26,7 @@ export function describe(d: Data, a: Action): string {
     case 'subtarefas': return `Checklist em “${t?.title ?? a.id}”: ${a.itens.join(' · ')}`
     case 'criar_evento': return `Bloco “${a.titulo}” · ${fmt(a.data)} ${a.inicio}–${a.fim}`
     case 'criar_nota': return `Nova nota “${a.titulo}”`
+    case 'registrar_feito': return `Registrar como feito: “${a.titulo}”`
   }
 }
 
@@ -38,6 +40,7 @@ export function applyActions(d: Data, acoes: Action[]): Data {
       const projectId = d.projects.find(p => a.projeto && p.name.toLowerCase().includes(a.projeto.toLowerCase()))?.id
       tasks.push({ id: id(), title: a.titulo.trim(), status: 'todo', priority: a.prioridade ?? 'media', due: a.prazo, start: iso(new Date()), estimate: a.horas, projectId, tags: ['assistente'], createdAt: now })
     } else if (a.tipo === 'criar_evento') events.push({ id: id(), title: a.titulo, date: a.data, start: a.inicio, end: a.fim })
+    else if (a.tipo === 'registrar_feito') { const projectId = d.projects.find(p => a.projeto && p.name.toLowerCase().includes(a.projeto.toLowerCase()))?.id; tasks.push({ id: id(), title: a.titulo.trim(), status: 'done', priority: 'media', start: iso(new Date()), due: iso(new Date()), doneAt: iso(new Date()), projectId, tags: ['ideias'], createdAt: now }) }
     else if (a.tipo === 'criar_nota') notes.push({ id: id(), title: a.titulo, body: a.conteudo, folder: 'Assistente', tags: ['assistente'], icon: '✨', updatedAt: now })
     else {
       const t = findTask({ ...d, tasks }, a.id); if (!t) continue

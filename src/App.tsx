@@ -18,6 +18,7 @@ import Notes from './views/Notes'
 import Routines from './views/Routines'
 import Insights from './views/Insights'
 import Assistant from './views/Assistant'
+import Ideas from './views/Ideas'
 import Settings, { THEMES } from './views/Settings'
 
 const NAV = [
@@ -26,9 +27,10 @@ const NAV = [
   { id: 'entregas', l: 'Entregas', i: 'board', k: '3', C: Board, mob: true },
   { id: 'notas', l: 'Notas', i: 'note', k: '4', C: Notes, mob: true },
   { id: 'assistente', l: 'Kai', i: 'spark', k: '5', C: Assistant, mob: false },
-  { id: 'insights', l: 'Insights', i: 'chart', k: '6', C: Insights, mob: false },
-  { id: 'rotinas', l: 'Rotinas', i: 'bolt', k: '7', C: Routines, mob: false },
-  { id: 'ajustes', l: 'Ajustes', i: 'gear', k: '8', C: Settings, mob: false },
+  { id: 'ideias', l: 'Ideias', i: 'bulb', k: '6', C: Ideas, mob: false },
+  { id: 'insights', l: 'Insights', i: 'chart', k: '7', C: Insights, mob: false },
+  { id: 'rotinas', l: 'Rotinas', i: 'bolt', k: '8', C: Routines, mob: false },
+  { id: 'ajustes', l: 'Ajustes', i: 'gear', k: '9', C: Settings, mob: false },
 ]
 const LEGACY: Record<string, string> = { painel: 'inicio', planner: 'calendario', agenda: 'calendario' }
 
@@ -128,7 +130,7 @@ function Shell() {
         if (redoKey ? redo() : undo()) toast(redoKey ? 'Refeito ↷' : 'Desfeito ↶')
         else toast(redoKey ? 'Nada para refazer' : 'Nada para desfazer')
       }
-      if (e.altKey && /^[1-8]$/.test(e.key)) { e.preventDefault(); setView(NAV[Number(e.key) - 1].id) }
+      if (e.altKey && /^[1-9]$/.test(e.key)) { e.preventDefault(); setView(NAV[Number(e.key) - 1].id) }
       const tag = (e.target as HTMLElement).tagName
       // trocar de aba pelo teclado: [ e ] (ou Ctrl+PageUp/PageDown)
       const step = (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === '[' || e.key === ']')) ? (e.key === ']' ? 1 : -1)
@@ -227,6 +229,7 @@ const SLIDE = {
   out: (d: number) => ({ opacity: 0, x: d * -20, transition: { duration: .12 } }),
 }
 const MORE = [
+  { id: 'ideias', l: 'Ideias', d: 'Fale e a Kai organiza', icon: 'bulb', bg: 'linear-gradient(135deg, #ffe08a, #f5a623)' },
   { id: 'assistente', l: 'Kai', d: 'Sua assistente que aprende', icon: 'spark', bg: 'linear-gradient(135deg, #c9a7ff, #8a5cf6)' },
   { id: 'insights', l: 'Insights', d: 'Seu BI pessoal', icon: 'chart', bg: 'linear-gradient(135deg, #8fb8ff, #4f7fe8)' },
   { id: 'rotinas', l: 'Rotinas', d: 'Hábitos e recorrências', icon: 'bolt', bg: 'linear-gradient(135deg, #ffc27a, #f0884a)' },
