@@ -1115,3 +1115,35 @@ body {
 }
 @media (min-width: 900px) { .planner .pl-body { flex: 1; min-height: 0; } }
 @media (min-width: 900px) { .side { padding-bottom: 72px; } }
+/* Início no PC: o cartão "Hoje" estica até o fim da coluna da direita (hero + Tarefa/Evento/Nota) */
+@media (min-width: 900px) {
+  .dash-top { align-items: stretch; }
+  .dash-top .planner { height: auto !important; min-height: 0; max-height: none; }
+  .dash-top .dash-side { align-content: stretch; grid-template-rows: 1fr auto; }
+  .dash-top .planner .pl-body { flex: 1 1 0; min-height: 0; overflow: auto; }
+}
+@media (min-width: 900px) {
+  .kai-float { left: 0 !important; bottom: 0 !important; width: 239px; padding: 10px 14px; background: linear-gradient(180deg, transparent, var(--panel) 30%); }
+  .app.compact .kai-float { width: auto; background: none; }
+  .side-foot { display: none !important; }
+}
+@media (min-width: 900px) {
+  .kai-float .kai-tip { opacity: 1; transform: none; background: none; border: 0; box-shadow: none; padding: 0; font-size: 12px; color: var(--muted); display: grid; gap: 2px; white-space: normal; }
+  .kai-float .kai-tip b { color: var(--text); }
+  .kai-float .kai-tip small { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--faint); }
+  .kai-float .kai-tip .dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+}
+.rc-sub { color: #8a7f76; font-size: 11.5px; white-space: pre-wrap; }
+.rc-code { text-align: center; font-size: 22px; letter-spacing: -1px; line-height: 1.1; margin: 4px 0; color: #2b2622; font-weight: 300; }
+.rc-l { white-space: pre-wrap; }
+.rc { width: min(390px, 94vw); }
+/* menu lateral mais limpo: + ao lado da logo, atalhos só ao passar o mouse */
+.brand-new { display: none; }
+@media (min-width: 900px) {
+  .side .brand { gap: 8px; }
+  .side .brand b { margin-right: auto; }
+  .brand-new { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; border: 0; background: var(--accent); color: var(--accent-ink); cursor: pointer; box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 30%, transparent); }
+  .app.compact .brand-new { display: none; }
+  .side .nav kbd { opacity: 0; transition: opacity .15s; }
+  .side .nav:hover kbd, .side .search kbd { opacity: 1; }
+}
