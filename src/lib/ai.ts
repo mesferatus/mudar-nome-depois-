@@ -5,7 +5,6 @@ import { eventsOn } from './recur'
 
 /*
  * Assistente do Kairotec — sem custo e sem treinar nada:
- *  • Local: Ollama no próprio PC (modelos já prontos, ex. qwen2.5:3b)
  *  • Copilot da empresa: o app monta o texto, você cola no Copilot e cola a resposta de volta
  * A IA nunca altera nada sozinha: ela devolve "ações" e você aprova.
  */
@@ -132,97 +131,3 @@ export function applyActions(d: Data, acoes: Action[]): Data {
 /** Texto pronto para colar no Copilot da empresa. */
 export const copilotPrompt = (d: Data, pedido: string, notas = false) =>
   `${SYSTEM}\n\n--- MEUS DADOS ---\n${buildContext(d, { notas })}\n\n--- PEDIDO ---\n${pedido}\n\nResponda só com o JSON.`
-
-// ---------------- Ollama (local) ----------------
-export const OLLAMA = 'http://localhost:11434'
-export const SUGGESTED_MODEL = 'qwen2.5:3b'
-
-type Http = (url: string, init?: { method?: string; body?: string }) => Promise<{ ok: boolean; status: number; text: string }>
-export const httpLocal: Http = async (url, init) => {
-  const desk = window.kairotecDesktop
-  if (desk) return desk.fetch({ url, method: init?.method, headers: { 'Content-Type': 'application/json' }, body: init?.body })
-  const r = await fetch(url, { method: init?.method, body: init?.body, headers: { 'Content-Type': 'application/json' } })
-  return { ok: r.ok, status: r.status, text: await r.text() }
-}
-
-export async function ollamaModels(http: Http = httpLocal): Promise<string[] | null> {
-  try { const r = await http(`${OLLAMA}/api/tags`); if (!r.ok) return null; return (JSON.parse(r.text).models ?? []).map((m: { name: string }) => m.name) } catch { return null }
-}
-export async function ollamaPull(model: string, http: Http = httpLocal) {
-  const r = await http(`${OLLAMA}/api/pull`, { method: 'POST', body: JSON.stringify({ name: model, stream: false }) })
-  if (!r.ok) throw new Error(`Não consegui baixar o modelo (${r.status})`)
-}
-export async function ollamaAsk(model: string, d: Data, pedido: string, history: { role: 'user' | 'assistant'; content: string }[], notas = false, http: Http = httpLocal): Promise<Reply> {
-  const body = {
-    model, stream: false, format: 'json', options: { temperature: 0.2, num_ctx: 8192 },
-    messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: `--- MEUS DADOS ---\n${buildContext(d, { notas })}` }, ...history.slice(-6), { role: 'user', content: pedido }],
-  }
-  const r = await http(`${OLLAMA}/api/chat`, { method: 'POST', body: JSON.stringify(body) })
-  if (!r.ok) throw new Error(`O modelo local respondeu ${r.status}`)
-  return parseReply(JSON.parse(r.text).message?.content ?? '')
-}
-
-// ---------------- No aparelho (WebLLM: roda dentro do app, pela placa de vídeo — PC ou celular) ----------------
-export const DEVICE_MODELS = [
-  { id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', l: 'Equilibrado', size: '≈1 GB' },
-  { id: 'Qwen2.5-0.5B-Instruct-q4f16_1-MLC', l: 'Leve (celulares simples)', size: '≈400 MB' },
-  { id: 'Qwen2.5-3B-Instruct-q4f16_1-MLC', l: 'Melhor (PC com boa placa)', size: '≈2 GB' },
-]
-export const deviceSupported = () => typeof navigator !== 'undefined' && 'gpu' in navigator
-
-type Engine = { chat: { completions: { create: (b: unknown) => Promise<{ choices: { message: { content: string | null } }[] }> } } }
-let engine: { id: string; e: Engine } | null = null
-let loading: Promise<Engine> | null = null
-
-/** Celulares sem suporte a "shader-f16" precisam da versão f32 do modelo. */
-let f16: boolean | undefined
-async function realModel(model: string) {
-  if (f16 === undefined) {
-    try { const a = await (navigator as unknown as { gpu?: { requestAdapter: () => Promise<{ features: Set<string> } | null> } }).gpu?.requestAdapter(); f16 = !!a?.features.has('shader-f16') } catch { f16 = false }
-  }
-  return f16 ? model : model.replace('q4f16_1', 'q4f32_1')
-}
-
-/** Baixa (uma vez; fica guardado no aparelho) e carrega o modelo. */
-export async function deviceLoad(model: string, onProgress?: (pct: number, text: string) => void): Promise<Engine> {
-  if (engine?.id === model) return engine.e
-  if (loading) return loading
-  loading = (async () => {
-    const web = await import('@mlc-ai/web-llm')
-    const e = await web.CreateMLCEngine(await realModel(model), { initProgressCallback: (r: { progress: number; text: string }) => onProgress?.(Math.round(r.progress * 100), r.text) }) as unknown as Engine
-    engine = { id: model, e }
-    return e
-  })()
-  try { return await loading } finally { loading = null }
-}
-export const deviceReady = (model: string) => engine?.id === model
-export async function deviceCached(model: string) {
-  try { const web = await import('@mlc-ai/web-llm'); return await web.hasModelInCache(await realModel(model)) } catch { return false }
-}
-
-export async function deviceAsk(model: string, d: Data, pedido: string, history: { role: 'user' | 'assistant'; content: string }[], notas = false): Promise<Reply> {
-  const e = await deviceLoad(model)
-  const r = await e.chat.completions.create({
-    temperature: 0.2, response_format: { type: 'json_object' },
-    messages: [{ role: 'system', content: SYSTEM + `\n\n--- MEUS DADOS ---\n${buildContext(d, { notas })}` }, ...history.slice(-4), { role: 'user', content: pedido }],
-  })
-  return parseReply(r.choices[0]?.message?.content ?? '')
-}
-
-/** O aparelho consegue rodar a IA? (precisa de placa de vídeo acessível pelo navegador) */
-export async function deviceUsable() {
-  try { const gpu = (navigator as unknown as { gpu?: { requestAdapter: () => Promise<unknown> } }).gpu; return !!gpu && !!(await gpu.requestAdapter()) } catch { return false }
-}
-export const defaultDeviceModel = () => {
-  try { const m = localStorage.getItem('kairotec:ai-device'); if (m) return m } catch { /* ignore */ }
-  return matchMedia('(max-width: 760px), (pointer: coarse)').matches ? DEVICE_MODELS[1].id : DEVICE_MODELS[0].id
-}
-/** Prepara a IA sozinha em segundo plano (só no Wi-Fi), para ela já estar pronta quando você abrir o Assistente. */
-export async function autoPrepareAI() {
-  const conn = (navigator as unknown as { connection?: { type?: string; saveData?: boolean } }).connection
-  if (conn?.type === 'cellular' || conn?.saveData) return
-  if (!(await deviceUsable())) return
-  const model = defaultDeviceModel()
-  const emit = (detail: { pct?: number; done?: boolean; err?: string }) => window.dispatchEvent(new CustomEvent('kairotec:ai-progress', { detail }))
-  try { await deviceLoad(model, pct => emit({ pct })); emit({ done: true }) } catch (e) { emit({ err: (e as Error).message }) }
-}

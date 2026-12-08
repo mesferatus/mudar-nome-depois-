@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseReply, applyActions, buildContext, describe as desc, ollamaAsk } from '../lib/ai'
+import { parseReply, applyActions, buildContext, describe as desc } from '../lib/ai'
 import type { Data } from '../lib/types'
 
 const data = {
@@ -42,14 +42,8 @@ describe('aplicar ações', () => {
   it('descreve para conferir', () => { expect(desc(data, { tipo: 'concluir', id: 'abc123' })).toBe('Concluir “Dashboard OTIF”') })
 })
 
-describe('contexto e Ollama', () => {
+describe('contexto', () => {
   it('contexto traz tarefas com id curto e agenda', () => {
     const c = buildContext(data); expect(c).toContain('abc123 | Dashboard OTIF | BI Logística'); expect(c).toContain('Projetos: BI Logística')
-  })
-  it('conversa com o Ollama pelo formato JSON', async () => {
-    let sent: { model?: string; format?: string } = {}
-    const http = async (_url: string, init?: { body?: string }) => { sent = JSON.parse(init!.body!); return { ok: true, status: 200, text: JSON.stringify({ message: { content: '{"resposta":"Priorize o OTIF","acoes":[{"tipo":"concluir","id":"abc123"}]}' } }) } }
-    const r = await ollamaAsk('qwen2.5:3b', data, 'o que faço hoje?', [], false, http)
-    expect(sent).toMatchObject({ model: 'qwen2.5:3b', format: 'json' }); expect(r.acoes[0]).toEqual({ tipo: 'concluir', id: 'abc123' })
   })
 })

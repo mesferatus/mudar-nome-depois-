@@ -1,0 +1,47 @@
+import { describe, it, expect } from 'vitest'
+import { kai, runIntent, detect } from '../lib/kai'
+import type { Data } from '../lib/types'
+
+const now = new Date('2026-11-25T10:00:00')
+const d = {
+  version: 1, updatedAt: '', notes: [{ id: 'n1', title: 'Ideias de estoque', body: 'modelo de giro', folder: 'Geral', tags: [], updatedAt: '' }],
+  events: [{ id: 'e1', title: 'Daily', date: '2026-11-25', start: '09:00', end: '09:30' }],
+  projects: [{ id: 'p1', name: 'BI Logística', color: '#fff' }],
+  settings: { theme: 'cafe', userName: 'Ana', weekStart: 1, autoExcel: true, autoCloud: true },
+  tasks: [
+    { id: 't1', title: 'Relatório mensal de inbound', status: 'todo', priority: 'alta', tags: [], createdAt: '', due: '2026-11-20', projectId: 'p1', estimate: 4 },
+    { id: 't2', title: 'Dashboard OTIF', status: 'doing', priority: 'media', tags: [], createdAt: '', due: '2026-11-27' },
+  ],
+} as Data
+
+describe('Kai (regras)', () => {
+  it('agenda de hoje e de amanhã', () => {
+    expect(kai(d, 'o que tenho hoje?', [], now).texto).toContain('09:00 Daily')
+    expect(kai(d, 'e amanhã?', [], now).texto).toContain('Amanhã')
+  })
+  it('cria tarefa com data e prioridade', () => {
+    const r = kai(d, 'cria tarefa revisar OTIF sexta !alta', [], now)
+    expect(r.acoes[0]).toMatchObject({ tipo: 'criar_tarefa', titulo: 'revisar OTIF', prazo: '2026-11-27', prioridade: 'alta' })
+  })
+  it('marca evento', () => {
+    expect(kai(d, 'marca reunião com fornecedor amanhã 14h', [], now).acoes[0]).toMatchObject({ tipo: 'criar_evento', data: '2026-11-26', inicio: '14:00', fim: '15:00' })
+  })
+  it('adia e conclui achando a tarefa pelo nome', () => {
+    expect(kai(d, 'adia o relatório para segunda', [], now).acoes[0]).toEqual({ tipo: 'mover_prazo', id: 't1', prazo: '2026-11-30' })
+    expect(kai(d, 'terminei o dashboard', [], now).acoes[0]).toEqual({ tipo: 'concluir', id: 't2' })
+  })
+  it('atrasadas, prioridades, busca e tema', () => {
+    expect(kai(d, 'o que está atrasado?', [], now).texto).toContain('Relatório mensal')
+    expect(kai(d, 'por onde eu começo?', [], now).texto).toMatch(/1\. Relatório/)
+    expect(kai(d, 'procura notas sobre estoque', [], now).texto).toContain('Ideias de estoque')
+    expect(kai(d, 'muda o tema para morango', [], now).tema).toBe('morango')
+  })
+  it('não entende → sugere; depois de ensinar, entende frases parecidas', () => {
+    const r = kai(d, 'bora ver meus pepinos', [], now)
+    expect(r.naoEntendi).toBe(true); expect(r.sugestoes!.length).toBeGreaterThan(0)
+    const taught = [{ frase: 'bora ver meus pepinos', intent: 'atrasadas' }]
+    expect(detect('bora ver os pepinos', taught).intent?.id).toBe('atrasadas')
+    expect(detect('quais são meus pepinos?', taught).intent?.id).toBe('atrasadas')
+    expect(runIntent('atrasadas', d, 'bora ver meus pepinos', now).texto).toContain('Relatório')
+  })
+})

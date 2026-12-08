@@ -986,3 +986,7 @@ body {
   .side .nav.new-btn:hover { filter: brightness(1.05); }
 }
 @media (min-width: 900px) { .side .nav.new-btn { padding-right: 12px; } .side .nav.new-btn kbd { margin-right: 0; } }
+.ai-teach { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ai-teach .chip { cursor: pointer; border: 1px dashed color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.ai-learned .list-row { font-size: 13px; }
+.ai-bubble { white-space: pre-wrap; }

@@ -1,0 +1,189 @@
+/*
+ * Kai — a assistente do Kairotec feita de REGRAS (IA simbólica / sistema especialista).
+ *
+ * Como funciona:
+ *  1. Normaliza a frase (minúsculas, sem acento).
+ *  2. Confere primeiro as frases que VOCÊ ensinou (memória da Kai).
+ *  3. Senão, testa cada "intenção" (SE a frase tem estas palavras ENTÃO é esta intenção) e fica com a de maior pontuação.
+ *  4. Extrai os detalhes (data, hora, projeto, prioridade, qual tarefa) com o mesmo leitor da criação rápida.
+ *  5. Responde e, quando for mudar algo, propõe ações que você aprova.
+ *  Se nenhuma regra servir, ela pergunta o que você quis dizer — e aprende para a próxima vez.
+ */
+import type { Data, Task } from './types'
+import type { Action } from './ai'
+import { parseQuick } from './parse'
+import { metrics } from './metrics'
+import { eventsOn } from './recur'
+import { addDays, fmt, iso, startOfWeek, WD } from './date'
+
+export type Taught = { frase: string; intent: string }
+export interface KaiReply {
+  texto: string
+  acoes: Action[]
+  intent?: string
+  naoEntendi?: boolean
+  sugestoes?: { id: string; label: string }[]
+  tema?: string
+}
+
+export const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^\w\s#!~:/-]/g, ' ').replace(/\s+/g, ' ').trim()
+const STOP = new Set(('a o as os de da do das dos e em no na nos nas um uma uns umas pra para por com que me meu minha meus minhas eu voce kai favor pfv ai la isso esse essa este esta ' +
+  'bora vamos ver mostra mostre mostrar quais qual quero queria tem tenho tô to estou sao e ser foi vai faz faça fazer pode poderia consegue da dar algum alguma agora ja so tudo todos todas').split(' '))
+const words = (s: string) => norm(s).split(' ').filter(w => w && !STOP.has(w))
+/** Semelhança entre duas frases (0 a 1), contando palavras em comum. */
+export function similar(a: string, b: string) {
+  const A = new Set(words(a)), B = new Set(words(b)); if (!A.size || !B.size) return 0
+  let inter = 0; A.forEach(w => { if (B.has(w)) inter++ })
+  return inter / (A.size + B.size - inter)
+}
+
+const today = (now: Date) => iso(now)
+const open = (d: Data) => d.tasks.filter(t => t.status !== 'done')
+const P = (d: Data, id?: string) => d.projects.find(p => p.id === id)?.name
+const list = (xs: string[], vazio: string) => xs.length ? xs.map(x => `• ${x}`).join('\n') : vazio
+const plural = (n: number, s: string, p: string) => `${n} ${n === 1 ? s : p}`
+const PRIO = { alta: 0, media: 1, baixa: 2 } as const
+
+/** Acha a tarefa que a frase cita, pelas palavras em comum com o título. */
+export function findTaskByText(d: Data, text: string, onlyOpen = true): Task | undefined {
+  const q = new Set(words(text).filter(w => w.length > 2)); if (!q.size) return
+  let best: Task | undefined, score = 0
+  for (const t of onlyOpen ? open(d) : d.tasks) {
+    const tw = words(t.title); const hit = tw.filter(w => q.has(w) || [...q].some(x => x.length > 4 && w.startsWith(x.slice(0, 5)))).length
+    const s = hit / Math.max(tw.length, 1) + hit
+    if (hit && s > score) { score = s; best = t }
+  }
+  return best
+}
+
+const dayText = (d: Data, ds: string, now: Date) => {
+  const evs = eventsOn(d.events, ds).sort((a, b) => a.start.localeCompare(b.start))
+  const due = open(d).filter(t => t.due === ds)
+  const nome = ds === today(now) ? 'Hoje' : ds === iso(addDays(now, 1)) ? 'Amanhã' : `${WD[new Date(ds + 'T12:00').getDay()]}, ${fmt(ds)}`
+  if (!evs.length && !due.length) return `${nome} está livre 🌿 Bom momento para foco.`
+  return `${nome} você tem:\n${list([...evs.map(e => `${e.start} ${e.title}`), ...due.map(t => `entrega: ${t.title}${P(d, t.projectId) ? ` (${P(d, t.projectId)})` : ''}`)], '')}`
+}
+
+const priorities = (d: Data, now: Date) => [...open(d)].sort((a, b) => {
+  const la = a.due && a.due < today(now) ? 0 : 1, lb = b.due && b.due < today(now) ? 0 : 1
+  return la - lb || PRIO[a.priority] - PRIO[b.priority] || (a.due ?? '9').localeCompare(b.due ?? '9')
+})
+
+const clean = (s: string) => s.replace(/[?.,;]/g, ' ')
+const nextWorkday = (x: Date) => { let y = addDays(x, 1); while (y.getDay() === 0 || y.getDay() === 6) y = addDays(y, 1); return y }
+
+type Ctx = { d: Data; text: string; n: string; now: Date }
+type Intent = { id: string; label: string; exemplo: string; regras: RegExp[]; peso?: number; run: (c: Ctx) => KaiReply }
+
+const CREATE = /^(cria|crie|criar|adiciona|adicione|adicionar|anota|anote|anotar|lembra|lembre|lembrar|me lembra|marca|marque|agenda|agende|nova|novo|coloca|coloque|bota|preciso)\b/
+
+export const INTENTS: Intent[] = [
+  { id: 'ajuda', label: 'O que você sabe fazer?', exemplo: 'o que você faz?', regras: [/\b(ajuda|help|o que (voce )?(sabe|faz|consegue)|comandos|como (te )?uso)\b/],
+    run: () => ({ acoes: [], texto: `Eu sou a Kai 🌙 Entendo frases como:\n${INTENTS.filter(i => i.id !== 'ajuda' && i.id !== 'oi' && i.id !== 'valeu').map(i => `• “${i.exemplo}”`).join('\n')}\n\nSe eu não entender algo, você me ensina o que quis dizer e eu lembro da próxima vez.` }) },
+  { id: 'oi', label: 'Cumprimentar', exemplo: 'oi', regras: [/^(oi|ola|bom dia|boa tarde|boa noite|e ai|hey|opa)\b/],
+    run: ({ d, now }) => { const m = metrics(d); return { acoes: [], texto: `Oi${d.settings.userName ? `, ${d.settings.userName.split(' ')[0]}` : ''}! 💛 ${dayText(d, today(now), now)}${m.overdue ? `\n\n⚠ ${plural(m.overdue, 'entrega atrasada', 'entregas atrasadas')}.` : ''}` } } },
+  { id: 'valeu', label: 'Agradecer', exemplo: 'obrigada', regras: [/\b(obrigad|valeu|brigad|thanks|amei|perfeito)\w*/],
+    run: () => ({ acoes: [], texto: 'De nada! ✨ Tô aqui se precisar.' }) },
+
+  { id: 'criar', label: 'Criar tarefa, evento ou nota', exemplo: 'cria tarefa revisar OTIF sexta !alta', peso: 2, regras: [CREATE],
+    run: ({ d, text, now }) => {
+      const n = norm(text)
+      let rest = text.replace(/^\s*(me\s+)?\S+\s*/i, '').replace(/^(uma?\s+)?(tarefa|task|evento|reuniao|reunião|compromisso|nota|lembrete)\s*(de|para|pra|:)?\s*/i, '')
+      const p = parseQuick(clean(rest), d.projects, now)
+      const kind = /\b(evento|reuniao|compromisso|marca|marque|agenda|agende)\b/.test(n) ? 'event' : /\b(nota|anota|anote|anotar)\b/.test(n) ? 'note' : p.kind
+      rest = p.title || rest
+      if (!rest.trim()) return { acoes: [], texto: 'Claro! O que você quer criar? Ex.: “cria tarefa revisar OTIF sexta”.' }
+      if (kind === 'event') {
+        const data = p.date ?? today(now), inicio = p.start ?? '09:00', fim = p.end ?? `${String(Math.min(23, +inicio.slice(0, 2) + 1)).padStart(2, '0')}:${inicio.slice(3)}`
+        return { acoes: [{ tipo: 'criar_evento', titulo: rest, data, inicio, fim }], texto: `Marco “${rest}” em ${fmt(data)} das ${inicio} às ${fim}?` }
+      }
+      if (kind === 'note') return { acoes: [{ tipo: 'criar_nota', titulo: rest, conteudo: `# ${rest}\n\n` }], texto: `Crio a nota “${rest}”?` }
+      return { acoes: [{ tipo: 'criar_tarefa', titulo: rest, prazo: p.date, prioridade: p.priority, horas: p.estimate, projeto: P(d, p.projectId) }], texto: `Crio a tarefa “${rest}”${p.date ? ` para ${fmt(p.date)}` : ''}?` }
+    } },
+  { id: 'mover', label: 'Mudar o prazo de uma tarefa', exemplo: 'adia o relatório para segunda', peso: 2, regras: [/\b(move|mova|mover|adia|adie|adiar|passa|passe|empurra|remarca|remarque|muda o prazo|mude o prazo|transfere|joga)\b/],
+    run: ({ d, text, now }) => {
+      const p = parseQuick(clean(text), d.projects, now), t = findTaskByText(d, p.title || text)
+      if (!t) return { acoes: [], texto: 'Qual tarefa? Diga um pedaço do nome, ex.: “adia o relatório para segunda”.' }
+      const prazo = p.date && p.date !== t.due ? p.date : iso(nextWorkday(new Date((t.due ?? today(now)) + 'T12:00')))
+      return { acoes: [{ tipo: 'mover_prazo', id: t.id, prazo }], texto: `Mudo “${t.title}” de ${t.due ? fmt(t.due) : 'sem prazo'} para ${fmt(prazo)}?` }
+    } },
+  { id: 'concluir', label: 'Concluir uma tarefa', exemplo: 'terminei o dashboard', peso: 2, regras: [/\b(conclui|concluir|conclua|terminei|termina|finalizei|finaliza|acabei|feito|feita|fiz|entreguei|marca como feit\w*)\b/],
+    run: ({ d, text }) => {
+      const t = findTaskByText(d, text)
+      return t ? { acoes: [{ tipo: 'concluir', id: t.id }], texto: `Uhuu! 🎉 Marco “${t.title}” como concluída?` } : { acoes: [], texto: 'Qual tarefa você terminou? Diga um pedaço do nome.' }
+    } },
+  { id: 'dia', label: 'Ver a agenda de um dia', exemplo: 'o que tenho amanhã?', regras: [/\b(hoje|amanha|agenda|compromisso|reunio|reuniao|o que tenho|tenho o que|dia)\b/, /\b(segunda|terca|quarta|quinta|sexta|sabado|domingo|\d{1,2}\/\d{1,2})\b/],
+    run: ({ d, text, now }) => ({ acoes: [], texto: dayText(d, parseQuick(clean(text), d.projects, now).date ?? today(now), now) }) },
+  { id: 'semana', label: 'Resumo da semana', exemplo: 'como está minha semana?', regras: [/\b(semana|proximos dias|7 dias)\b/],
+    run: ({ d, now }) => ({ acoes: [], texto: `Sua semana:\n${Array.from({ length: 7 }, (_, i) => { const ds = iso(addDays(now, i)), e = eventsOn(d.events, ds).length, t = open(d).filter(x => x.due === ds).length; return `• ${WD[addDays(now, i).getDay()].slice(0, 3)} ${fmt(ds)}: ${e || t ? [e && plural(e, 'compromisso', 'compromissos'), t && plural(t, 'entrega', 'entregas')].filter(Boolean).join(' · ') : 'livre'}` }).join('\n')}` }) },
+  { id: 'atrasadas', label: 'Ver o que está atrasado', exemplo: 'o que está atrasado?', regras: [/\b(atrasad|atraso|vencid|passou do prazo|perdi o prazo)\w*/],
+    run: ({ d }) => { const m = metrics(d); return { acoes: [], texto: m.overdue ? `Estão atrasadas:\n${list(m.overdueList.map(t => `${t.title} — era ${fmt(t.due)}`), '')}\n\nQuer que eu adie? Diga “adia [tarefa] para [dia]”.` : 'Nada atrasado! 🎉' } } },
+  { id: 'prioridade', label: 'O que fazer agora', exemplo: 'por onde eu começo?', regras: [/\b(prioridade|priorizar|foco|focar|comeco|começo|agora|primeiro|urgente|importante|o que (eu )?faco)\b/],
+    run: ({ d, now }) => { const top = priorities(d, now).slice(0, 3); return { acoes: [], texto: top.length ? `Eu começaria por:\n${top.map((t, i) => `${i + 1}. ${t.title}${t.due ? ` — ${fmt(t.due)}` : ''}${t.priority === 'alta' ? ' 🔥' : ''}`).join('\n')}` : 'Nenhuma tarefa aberta. Aproveita! ☕' } } },
+  { id: 'risco', label: 'Ver o que está em risco', exemplo: 'tem algo em risco?', regras: [/\b(risco|arriscad|perigo|apertad)\w*/],
+    run: ({ d }) => { const m = metrics(d); return { acoes: [], texto: m.atRisk.length ? `Em risco (pouco tempo para as horas estimadas):\n${list(m.atRisk.map(t => `${t.title} — ${fmt(t.due)}`), '')}` : 'Nada em risco agora 👍' } } },
+  { id: 'progresso', label: 'Ver meus números', exemplo: 'como estou indo?', regras: [/\b(quantas|quantos|progresso|como (eu )?(estou|to) indo|numeros|indicador|desempenho|no prazo)\b/],
+    run: ({ d }) => { const m = metrics(d); return { acoes: [], texto: `Seus números:\n• ${plural(m.open, 'tarefa aberta', 'tarefas abertas')} (${m.openHours}h estimadas)\n• ${plural(m.overdue, 'atrasada', 'atrasadas')} · ${plural(m.atRisk.length, 'em risco', 'em risco')}\n• ${m.onTimeRate}% entregue no prazo` } } },
+  { id: 'resumo', label: 'Relatório para o gestor', exemplo: 'faz um resumo pro gestor', regras: [/\b(resumo|relatorio|status|report|gestor|chefe|teams)\b/],
+    run: ({ d, now }) => {
+      const ws = iso(startOfWeek(now, d.settings.weekStart)), m = metrics(d)
+      const done = d.tasks.filter(t => t.doneAt && t.doneAt >= ws), next = open(d).filter(t => t.due && t.due <= iso(addDays(now, 7)))
+      const conteudo = [`# Status · semana de ${fmt(ws)}`, '', '## ✓ Concluído', ...(done.length ? done.map(t => `- ${t.title}`) : ['- —']), '', '## → Próximos passos', ...(next.length ? next.map(t => `- ${t.title} — ${fmt(t.due)}`) : ['- —']), '', '## ⚠ Riscos', ...([...m.overdueList, ...m.atRisk].length ? [...m.overdueList, ...m.atRisk].map(t => `- ${t.title} — ${fmt(t.due)}`) : ['- Sem riscos'])].join('\n')
+      return { acoes: [{ tipo: 'criar_nota', titulo: `Status ${fmt(ws)}`, conteudo }], texto: `${conteudo.replace(/^#+ /gm, '')}\n\nQuer que eu salve como nota?` }
+    } },
+  { id: 'planejar', label: 'Planejar blocos de foco', exemplo: 'planeja minha semana', peso: 2, regras: [/\b(planeja|planejar|planeje|organiza|organizar|organize|bloco|blocos|distribui)\b/],
+    run: ({ d, now }) => {
+      const acoes: Action[] = []; let day = now.getHours() >= 15 ? nextWorkday(now) : now
+      for (const t of priorities(d, now).slice(0, 4)) {
+        while (day.getDay() === 0 || day.getDay() === 6) day = addDays(day, 1)
+        const ds = iso(day), busy = eventsOn(d.events, ds).map(e => [e.start, e.end])
+        const slot = ['09:00', '10:00', '14:00', '15:00'].find(s => { const e = `${String(+s.slice(0, 2) + 2).padStart(2, '0')}:00`; return !busy.some(([a, b]) => a < e && s < b) && !acoes.some(x => x.tipo === 'criar_evento' && x.data === ds && x.inicio === s) })
+        if (!slot) { day = nextWorkday(day); continue }
+        acoes.push({ tipo: 'criar_evento', titulo: `Foco: ${t.title}`, data: ds, inicio: slot, fim: `${String(+slot.slice(0, 2) + 2).padStart(2, '0')}:00` })
+        if (acoes.filter(x => x.tipo === 'criar_evento' && x.data === ds).length >= 2) day = nextWorkday(day)
+      }
+      return { acoes, texto: acoes.length ? 'Separei blocos de foco de 2h nos horários livres para as tarefas mais importantes:' : 'Não achei tarefas abertas para planejar.' }
+    } },
+  { id: 'buscar', label: 'Procurar nas notas', exemplo: 'procura notas sobre estoque', regras: [/\b(procura|procure|busca|busque|acha|ache|encontra|onde (esta|fica|anotei))\b/],
+    run: ({ d, text }) => {
+      const q = words(text).filter(w => !/^(procura|procure|busca|busque|acha|ache|encontra|notas?|sobre|onde|esta|anotei)$/.test(w))
+      const hits = d.notes.filter(n => !n.trashed && q.some(w => norm(n.title + ' ' + n.body).includes(w))).slice(0, 6)
+      return { acoes: [], texto: hits.length ? `Achei nas notas:\n${list(hits.map(n => `${n.icon ?? '📄'} ${n.title}`), '')}` : `Não achei nada sobre “${q.join(' ')}” nas notas.` }
+    } },
+  { id: 'tema', label: 'Trocar o tema', exemplo: 'muda o tema para morango', regras: [/\b(tema|cor do app|visual)\b/],
+    run: ({ n }) => {
+      const T: Record<string, string> = { cafe: 'cafe', vinho: 'vinho', oliva: 'oliva', noite: 'noite', creme: 'creme', morango: 'morango', nuvem: 'nuvem', jardim: 'jardim', lavanda: 'lavanda', bruxinha: 'bruxinha', gotico: 'gotico', abobora: 'abobora' }
+      const t = Object.keys(T).find(k => n.includes(k))
+      return t ? { acoes: [], tema: T[t], texto: `Prontinho, tema ${t} ✨` } : { acoes: [], texto: `Qual tema? ${Object.keys(T).join(', ')}.` }
+    } },
+]
+
+/** Escolhe a intenção: primeiro o que você ensinou, depois as regras. */
+export function detect(text: string, taught: Taught[] = []): { intent?: Intent; score: number } {
+  const n = norm(text)
+  let best: Taught | undefined, bs = 0
+  for (const t of taught) { const s = t.frase === n ? 1 : similar(t.frase, n); if (s > bs) { bs = s; best = t } }
+  if (best && bs >= 0.6) return { intent: INTENTS.find(i => i.id === best!.intent), score: 10 }
+  let win: Intent | undefined, ws = 0
+  for (const i of INTENTS) {
+    const hits = i.regras.filter(r => r.test(n)).length
+    const s = hits * (i.peso ?? 1)
+    if (s > ws) { ws = s; win = i }
+  }
+  return { intent: win, score: ws }
+}
+
+/** Responde a uma frase. */
+export function kai(d: Data, text: string, taught: Taught[] = [], now = new Date()): KaiReply {
+  const { intent } = detect(text, taught)
+  if (!intent) {
+    const ranked = INTENTS.filter(i => !['oi', 'valeu'].includes(i.id)).map(i => ({ i, s: similar(i.exemplo + ' ' + i.label, text) })).sort((a, b) => b.s - a.s)
+    return { acoes: [], naoEntendi: true, texto: 'Hmm, ainda não sei fazer isso 😅 Você quis dizer algum destes? Se escolher, eu aprendo essa frase.', sugestoes: ranked.slice(0, 6).map(r => ({ id: r.i.id, label: r.i.label })) }
+  }
+  return { ...intent.run({ d, text, n: norm(text), now }), intent: intent.id }
+}
+
+/** Roda uma intenção escolhida (quando você ensina a Kai). */
+export const runIntent = (id: string, d: Data, text: string, now = new Date()): KaiReply => {
+  const i = INTENTS.find(x => x.id === id)!; return { ...i.run({ d, text, n: norm(text), now }), intent: id }
+}
