@@ -68,17 +68,15 @@ export default function Dashboard() {
         </div>
       </motion.div>
       <div className="dash-side">
-        <div className="stickers">
-          {[
-            { k: 'Próximos 7 dias', v: m.dueSoon, s: m.dueSoon === 1 ? 'entrega' : 'entregas', c: 'var(--c1)' },
-            { k: 'Atrasadas', v: m.overdue, s: m.overdue ? 'precisam de você' : 'nenhuma 🎉', c: m.overdue ? 'var(--bad)' : 'var(--ok)' },
-            { k: 'Em risco', v: m.atRisk.length, s: 'ritmo abaixo do ideal', c: 'var(--warn)' },
-            { k: 'No prazo', v: m.done ? m.onTimeRate : 0, suf: '%', s: `${m.done} de ${data.tasks.length} concluídas`, c: 'var(--c4)' },
-          ].map((x, i) => <motion.div key={x.k} className="sticker" style={{ '--st': x.c, '--rot': `${[-1.6, 1.2, .8, -1][i]}deg` } as React.CSSProperties}
-            initial={{ opacity: 0, y: 12, rotate: 0 }} animate={{ opacity: 1, y: 0, rotate: [-1.6, 1.2, .8, -1][i] }} transition={{ delay: .08 + i * .06, type: 'spring', stiffness: 260, damping: 18 }} whileHover={{ rotate: 0, y: -3 }}>
-            <span className="st-k">{x.k}</span><b><CountUp value={x.v} suffix={x.suf} /></b><small>{x.s}</small>
-          </motion.div>)}
-        </div>
+        <motion.div className="hero" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 26 }}>
+          <div className="k">Entregas no prazo</div>
+          <div className="big">{m.done ? <CountUp value={m.onTimeRate} suffix="%" /> : '—'}</div>
+          <div className="sub">{m.done ? '' : 'Conclua a primeira entrega para medir · '}{plural(m.open, 'tarefa ativa', 'tarefas ativas')} · {m.openHours}h planejadas</div>
+          <div className="split">
+            <div><span className="k">Próximos 7 dias</span><b className="gold">{plural(m.dueSoon, 'entrega', 'entregas')}</b></div>
+            <div><span className="k">Precisam de atenção</span><b style={{ color: m.overdue ? 'var(--bad)' : undefined }}>{m.overdue} atrasada{m.overdue === 1 ? '' : 's'}{m.atRisk.length ? ` · ${m.atRisk.length} em risco` : ''}</b></div>
+          </div>
+        </motion.div>
         <div className="actions">
           {[{ l: 'Tarefa', i: 'check', k: 'task' as const, c: 'var(--c1)' }, { l: 'Evento', i: 'cal', k: 'event' as const, c: 'var(--c4)' }, { l: 'Nota', i: 'note', k: 'note' as const, c: 'var(--c3)' }].map((a, i) =>
             <motion.button key={a.l} className="action" onClick={() => quick({ kind: a.k, ...(a.k === 'note' ? {} : { date: sel }) })} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: .3 + i * .05, type: 'spring', stiffness: 300, damping: 24 }} whileHover={{ y: -3 }} whileTap={{ scale: .95 }}>

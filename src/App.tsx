@@ -4,6 +4,7 @@ import { StoreProvider, useStore } from './lib/store'
 import { EditorsProvider, useEditors } from './components/editors'
 import { Icon, spring } from './components/ui'
 import { Logo } from './components/Logo'
+import { KaiBuddy } from './components/Kai'
 import { requestNote } from './lib/nav'
 import { applyPairCode, pullSync } from './lib/cloudsync'
 import { syncOutlook, syncIcsUrl } from './lib/integrations'
@@ -17,6 +18,7 @@ import Notes from './views/Notes'
 import Routines from './views/Routines'
 import Insights from './views/Insights'
 import Assistant from './views/Assistant'
+import Ideas from './views/Ideas'
 import Settings, { THEMES } from './views/Settings'
 
 const NAV = [
@@ -24,10 +26,11 @@ const NAV = [
   { id: 'calendario', l: 'Calendário', i: 'cal', k: '2', C: Calendar, mob: true },
   { id: 'entregas', l: 'Entregas', i: 'board', k: '3', C: Board, mob: true },
   { id: 'notas', l: 'Notas', i: 'note', k: '4', C: Notes, mob: true },
-  { id: 'assistente', l: 'Assistente', i: 'spark', k: '5', C: Assistant, mob: false },
-  { id: 'insights', l: 'Insights', i: 'chart', k: '6', C: Insights, mob: false },
-  { id: 'rotinas', l: 'Rotinas', i: 'bolt', k: '7', C: Routines, mob: false },
-  { id: 'ajustes', l: 'Ajustes', i: 'gear', k: '8', C: Settings, mob: false },
+  { id: 'assistente', l: 'Kai', i: 'spark', k: '5', C: Assistant, mob: false },
+  { id: 'ideias', l: 'Ideias', i: 'bulb', k: '6', C: Ideas, mob: false },
+  { id: 'insights', l: 'Insights', i: 'chart', k: '7', C: Insights, mob: false },
+  { id: 'rotinas', l: 'Rotinas', i: 'bolt', k: '8', C: Routines, mob: false },
+  { id: 'ajustes', l: 'Ajustes', i: 'gear', k: '9', C: Settings, mob: false },
 ]
 const LEGACY: Record<string, string> = { painel: 'inicio', planner: 'calendario', agenda: 'calendario' }
 
@@ -127,7 +130,7 @@ function Shell() {
         if (redoKey ? redo() : undo()) toast(redoKey ? 'Refeito ↷' : 'Desfeito ↶')
         else toast(redoKey ? 'Nada para refazer' : 'Nada para desfazer')
       }
-      if (e.altKey && /^[1-8]$/.test(e.key)) { e.preventDefault(); setView(NAV[Number(e.key) - 1].id) }
+      if (e.altKey && /^[1-9]$/.test(e.key)) { e.preventDefault(); setView(NAV[Number(e.key) - 1].id) }
       const tag = (e.target as HTMLElement).tagName
       // trocar de aba pelo teclado: [ e ] (ou Ctrl+PageUp/PageDown)
       const step = (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === '[' || e.key === ']')) ? (e.key === ']' ? 1 : -1)
@@ -181,11 +184,11 @@ function Shell() {
     <header className="topbar">
       <Logo size={40} />
       <div className="t"><b>kairotec<span style={{ color: 'var(--accent)' }}>.</span></b><span>{hello}{data.settings.userName ? `, ${data.settings.userName.split(' ')[0]}` : ''}</span></div>
-      <motion.button whileTap={{ scale: .88 }} className="tb-ai" aria-label="Assistente" onClick={() => setView('assistente')}>
-        <motion.span animate={{ rotate: [0, 14, -10, 0], scale: [1, 1.12, 1] }} transition={{ repeat: Infinity, duration: 3.2, repeatDelay: 1.4 }}><Icon n="spark" /></motion.span></motion.button>
+      <KaiBuddy size={46} level={data.settings.kaiXp ?? 0} onTap={() => setView('assistente')} />
       <motion.button whileTap={{ scale: .88 }} className={`tb-me ${more ? 'on' : ''}`} aria-label="Mais" onClick={() => setMore(m => !m)}>
         {(data.settings.userName || 'K').trim()[0].toUpperCase()}</motion.button>
     </header>
+    {view !== 'assistente' && <div className="kai-float"><KaiBuddy size={62} level={data.settings.kaiXp ?? 0} onTap={() => setView('assistente')} /><span className="kai-tip">Oi! Me arraste ou toque 💬</span></div>}
     <AnimatePresence>{more && <motion.div className="sheet-bg" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMore(false)}>
       <motion.div className="sheet" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 380, damping: 34 }}
         drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: .5 }} onDragEnd={(_, i) => i.offset.y > 80 && setMore(false)} onClick={e => e.stopPropagation()}>
@@ -226,7 +229,8 @@ const SLIDE = {
   out: (d: number) => ({ opacity: 0, x: d * -20, transition: { duration: .12 } }),
 }
 const MORE = [
-  { id: 'assistente', l: 'Assistente', d: 'IA que organiza pra você', icon: 'spark', bg: 'linear-gradient(135deg, #c9a7ff, #8a5cf6)' },
+  { id: 'ideias', l: 'Ideias', d: 'Fale e a Kai organiza', icon: 'bulb', bg: 'linear-gradient(135deg, #ffe08a, #f5a623)' },
+  { id: 'assistente', l: 'Kai', d: 'Sua assistente que aprende', icon: 'spark', bg: 'linear-gradient(135deg, #c9a7ff, #8a5cf6)' },
   { id: 'insights', l: 'Insights', d: 'Seu BI pessoal', icon: 'chart', bg: 'linear-gradient(135deg, #8fb8ff, #4f7fe8)' },
   { id: 'rotinas', l: 'Rotinas', d: 'Hábitos e recorrências', icon: 'bolt', bg: 'linear-gradient(135deg, #ffc27a, #f0884a)' },
   { id: 'ajustes', l: 'Ajustes', d: 'Tema, conexões, dados', icon: 'gear', bg: 'linear-gradient(135deg, #b9b2ad, #7d726c)' },

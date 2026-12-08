@@ -10,6 +10,7 @@ import { connectSync, disconnectSync, mergeData, syncConnected } from '../lib/cl
 import type { Data } from '../lib/types'
 
 export const THEMES = [
+  { id: 'kai', name: 'Kai 🌙', c: ['#0d0f22', '#3b3f8f', '#ffd98a'] },
   { id: 'cafe', name: 'Café', c: ['#0b0806', '#3d2a1c', '#f1dabf'] },
   { id: 'vinho', name: 'Vinho', c: ['#0a0708', '#5a1525', '#e2b46a'] },
   { id: 'oliva', name: 'Oliva', c: ['#080a07', '#2d3a1f', '#d8e3a5'] },

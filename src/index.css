@@ -990,3 +990,73 @@ body {
 .ai-teach .chip { cursor: pointer; border: 1px dashed color-mix(in srgb, var(--accent) 45%, var(--line)); }
 .ai-learned .list-row { font-size: 13px; }
 .ai-bubble { white-space: pre-wrap; }
+
+/* ---------- Kai, o mascote ---------- */
+:root { --kai-body: var(--accent); --kai-ink: var(--accent-ink); --kai-cheek: #ff8fab; --kai-star: #ffd36b; }
+[data-theme="creme"] { --kai-body: #f1dabf; --kai-ink: #362417; }
+.kai-buddy { position: relative; z-index: 60; flex: none; border: 0; padding: 0; background: none; cursor: grab; touch-action: none; display: grid; place-items: center; filter: drop-shadow(0 6px 12px color-mix(in srgb, var(--kai-body) 35%, transparent)); }
+.kai-buddy.drag { cursor: grabbing; z-index: 300; }
+.kai-bob { display: grid; }
+.kai-rocket { position: absolute; left: 50%; top: 88%; transform-origin: top center; margin-left: -11%; pointer-events: none; }
+.side-kai { display: none; }
+@media (min-width: 900px) {
+  .side .side-kai { display: flex; align-items: center; gap: 10px; margin-top: auto; padding: 10px 8px 4px; }
+  .side-kai b { display: block; font-size: 13px; } .side-kai small { color: var(--muted); font-size: 11.5px; }
+  .app.compact .side-kai > div { display: none; }
+}
+.empty-kai { display: grid; place-items: center; }
+.kai-typing { display: flex; align-items: flex-end; gap: 6px; }
+
+/* ---------- tema Kai 🌙 ---------- */
+[data-theme="kai"] {
+  --bg: #0d0f22; --panel: #12152d; --card: #181c3a; --card-2: #1f2448; --hover: #262c56; --line: #2b3160;
+  --text: #f3f4ff; --muted: #a8acd6; --faint: #6a6f9e;
+  --accent: #b9c3ff; --accent-ink: #151a3d; --accent-soft: rgba(185, 195, 255, .14);
+  --hero-a: #3b3f8f; --hero-b: #15183a;
+  --ok: #9fe3c0; --warn: #ffd98a; --bad: #ff9bb5; --info: #9fd0ff;
+  --c1: #b9c3ff; --c2: #ffd98a; --c3: #ffb3d1; --c4: #9fe3c0;
+  --logo-bg1: #3b3f8f; --logo-bg2: #15183a; --logo-top: #ffd98a; --logo-low1: #8f9bff; --logo-low2: #b9c3ff;
+  --kai-body: #c9d0ff; --kai-ink: #1a1f4a; --kai-cheek: #ffa9c6; --kai-star: #ffd98a;
+  color-scheme: dark;
+}
+@media (min-width: 900px) { .dash-top .hero { padding: 16px 20px; } .dash-top .hero .big { font-size: 34px; } .dash-top .hero .split { margin-top: 10px; } }
+
+/* Kai flutuando (PC e celular grande) */
+.kai-float { position: fixed; right: 26px; bottom: 26px; z-index: 55; display: none; align-items: center; flex-direction: row-reverse; gap: 10px; }
+.kai-tip { background: var(--card); border: 1px solid var(--line); color: var(--text); font-size: 12.5px; padding: 7px 12px; border-radius: 14px 14px 4px 14px; box-shadow: 0 8px 20px rgba(0,0,0,.18); opacity: 0; transform: translateY(6px) scale(.96); transition: .22s; pointer-events: none; white-space: nowrap; }
+.kai-float:hover .kai-tip { opacity: 1; transform: none; }
+@media (min-width: 900px) { .kai-float { display: flex; } }
+.ai-msg.assistant { display: flex; align-items: flex-end; gap: 8px; }
+.ai-av { flex: none; display: grid; }
+.ai-col { display: grid; gap: 0; min-width: 0; }
+.kai-lv { display: flex; align-items: center; gap: 14px; }
+
+/* ---------- microanimações: tudo responde ao toque (PC e celular) ---------- */
+.btn, .chip, .action, .tcard, .nav, .sec-h, .titem, .wk-day, .sheet-it, .list-row { transition: transform .16s cubic-bezier(.2,.8,.2,1), background-color .2s, border-color .2s, box-shadow .2s; }
+.btn:active, .chip:active, .action:active, .sec-h:active, .titem:active, .sheet-it:active, .nav:active { transform: scale(.96); }
+.tcard:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(0,0,0,.16); }
+.card { transition: box-shadow .25s, transform .25s; }
+@media (hover: hover) { .dash .card:hover { transform: translateY(-2px); box-shadow: 0 12px 28px rgba(0,0,0,.14); } }
+.nav.on .ico { animation: kai-pop .45s cubic-bezier(.2,1.6,.4,1); }
+@keyframes kai-pop { 0% { transform: scale(.7) } 60% { transform: scale(1.18) rotate(-6deg) } 100% { transform: none } }
+.input:focus { box-shadow: 0 0 0 4px var(--accent-soft); }
+@media (prefers-reduced-motion: reduce) { .nav.on .ico { animation: none } .tcard:hover, .dash .card:hover { transform: none } }
+@media (max-width: 899px) { .dash-side { margin-top: 14px; } }
+
+/* ---------- Ideias ---------- */
+.ideas { display: grid; gap: 16px; max-width: 900px; width: 100%; margin: 0 auto; overflow: auto; min-height: 0; padding-bottom: 110px; }
+.ideas-box { padding: 14px; }
+.ideas-in { position: relative; }
+.ideas-in textarea { width: 100%; min-height: 220px; resize: vertical; font-size: 16px; line-height: 1.6; padding: 16px; border-radius: 16px; }
+.ideas-rec { position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 6px; background: var(--card-2); border: 1px solid var(--line); padding: 6px 12px; border-radius: 99px; font-size: 13px; }
+.ideas-rec i { width: 3px; height: 14px; border-radius: 3px; background: var(--accent); display: block; }
+.ideas-bar { margin-top: 12px; gap: 12px; align-items: center; }
+.mic { position: relative; width: 56px; height: 56px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; cursor: pointer; box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 35%, transparent); }
+.mic.on { background: var(--bad); color: #fff; }
+.mic-ring { position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--bad); }
+.ideas-plan { display: grid; gap: 8px; }
+.ideas-plan .ai-act { align-items: center; }
+.ideas-plan .kind { font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--card-2); color: var(--muted); white-space: nowrap; }
+.kind-criar_tarefa .kind { color: var(--info); } .kind-criar_evento .kind { color: var(--c4); } .kind-concluir .kind, .kind-registrar_feito .kind { color: var(--ok); } .kind-criar_nota .kind { color: var(--warn); }
+@media (max-width: 760px) { .ideas-bar .btn.primary { width: 100%; justify-content: center; } }
+@media (max-width: 899px) { .ideas { overflow: visible; } }

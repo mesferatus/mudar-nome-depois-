@@ -31,7 +31,7 @@ export type PropType = 'text' | 'number' | 'select' | 'date' | 'checkbox'
 export interface Prop { id: string; name: string; type: PropType; options?: { name: string; color: string }[] }
 export type DbView = 'table' | 'board' | 'gallery' | 'list'
 export interface DbSchema { props: Prop[]; view: DbView; sort?: { prop: string; dir: 1 | -1 } }
-export interface Settings { theme: string; userName: string; weekStart: 0 | 1; autoExcel: boolean; autoCloud: boolean; onboarded?: boolean; reminders?: boolean; outlookAuto?: boolean; icsUrl?: string; lastOutlookSync?: string; kai?: { frase: string; intent: string }[] }
+export interface Settings { theme: string; userName: string; weekStart: 0 | 1; autoExcel: boolean; autoCloud: boolean; onboarded?: boolean; reminders?: boolean; outlookAuto?: boolean; icsUrl?: string; lastOutlookSync?: string; kai?: { frase: string; intent: string }[]; kaiXp?: number }
 
 export interface Data {
   version: 1
