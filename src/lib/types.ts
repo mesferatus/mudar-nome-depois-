@@ -2,7 +2,9 @@ export type Status = 'todo' | 'doing' | 'review' | 'done'
 export type Priority = 'baixa' | 'media' | 'alta'
 export type Repeat = 'diaria' | 'semanal' | 'mensal'
 
-export interface Project { id: string; name: string; color: string }
+export interface Milestone { id: string; title: string; date?: string; done?: boolean }
+export interface FileLink { id: string; name: string; url: string; kind: 'pasta' | 'arquivo' | 'link' }
+export interface Project { id: string; name: string; color: string; desc?: string; milestones?: Milestone[]; links?: FileLink[] }
 export interface Task {
   id: string; title: string; projectId?: string; status: Status; priority: Priority
   start?: string; due?: string; doneAt?: string; estimate?: number; tags: string[]; notes?: string
