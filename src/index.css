@@ -1147,3 +1147,8 @@ body {
   .side .nav kbd { opacity: 0; transition: opacity .15s; }
   .side .nav:hover kbd, .side .search kbd { opacity: 1; }
 }
+/* Kai nas páginas */
+.kai-pg-btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--card-2); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; padding: 3px 10px 3px 6px; border-radius: 99px; cursor: pointer; }
+.kai-pg-btn:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.kai-pmenu { right: 0; left: auto; min-width: 250px; }
+.kai-out { margin: 8px 0 14px; padding: 14px; border-radius: 16px; background: var(--accent-soft); border: 1px dashed color-mix(in srgb, var(--accent) 40%, var(--line)); display: grid; gap: 6px; }

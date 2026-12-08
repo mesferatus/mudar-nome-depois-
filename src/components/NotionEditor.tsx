@@ -41,13 +41,17 @@ const readFile = (f: File) => new Promise<string>((ok, bad) => {
 })
 
 /** Editor de página estilo Notion (BlockNote): arrastar blocos, /comandos, colunas, tabelas, toggles e mais. */
-export function NotionEditor({ doc, body, onChange, onLink, renderDb, onCreate, page }: {
+export type KaiTool = 'resumir' | 'checklist' | 'extrair' | 'tags'
+
+export function NotionEditor({ doc, body, onChange, onLink, renderDb, onCreate, page, onReady, onKai }: {
   doc?: unknown[]; body: string
   onChange: (doc: unknown[], md: string) => void
   onLink: (title: string) => void
   renderDb: (id: string) => ReactNode
   page: Hooks['page']
   onCreate: (kind: 'page' | 'database' | 'dbview') => string
+  onReady?: (editor: any) => void
+  onKai?: (tool: KaiTool) => void
 }) {
   hooks.current = { onLink, renderDb, page }
   const initial = useMemo(() => (doc?.length ? doc : mdToBn(body)) as any[], []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -55,6 +59,7 @@ export function NotionEditor({ doc, body, onChange, onLink, renderDb, onCreate, 
     schema, initialContent: initial, dropCursor: multiColumnDropCursor as any, uploadFile: readFile,
     dictionary: { ...locales.pt, multi_column: colLocales.pt } as any,
   })
+  useEffect(() => { onReady?.(editor) }, [editor]) // eslint-disable-line react-hooks/exhaustive-deps
   const [isDark, setDark] = useState(dark)
   useEffect(() => { const o = new MutationObserver(() => setDark(dark())); o.observe(document.documentElement, { attributes: true }); return () => o.disconnect() }, [])
   const wrap = useRef<HTMLDivElement>(null)
@@ -68,6 +73,9 @@ export function NotionEditor({ doc, body, onChange, onLink, renderDb, onCreate, 
         onItemClick: () => insert({ type: 'database', props: { dbId: onCreate('dbview') } }) },
       { title: 'Destaque', subtext: 'Caixa com ícone (callout)', aliases: ['callout', 'destaque', 'aviso'], group: 'Kairotec', icon: <span>💡</span>,
         onItemClick: () => insert({ type: 'callout', props: { icon: '💡' }, content: [] as any }) },
+      ...([['resumir', 'Kai: resumir a página', 'Resumo com as frases principais', '📝', ['resumo', 'resumir', 'kai']], ['extrair', 'Kai: extrair tarefas', 'Acha tarefas e compromissos no texto', '✅', ['tarefas', 'extrair', 'kai']],
+        ['checklist', 'Kai: virar checklist', 'Transforma o bloco em itens', '☑️', ['checklist', 'lista', 'kai']], ['tags', 'Kai: sugerir tags', 'Palavras-chave da página', '🏷️', ['tags', 'etiquetas', 'kai']]] as const)
+        .map(([k, title, subtext, ic, aliases]) => ({ title, subtext, aliases: [...aliases], group: 'Kai 🌙', icon: <span>{ic}</span>, onItemClick: () => onKai?.(k) })),
     ]
   }
 
