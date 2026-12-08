@@ -37,11 +37,12 @@ export default function Notes() {
   const [sel, setSel] = useState<string | undefined>(() => takeNote() ?? data.notes.find(n => n.pinned)?.id ?? data.notes.find(n => !n.parentId)?.id)
   const [q, setQ] = useState('')
   const [listOpen, setListOpen] = useState(true)
-  const [picker, setPicker] = useState<'icon' | 'cover' | 'tpl' | 'menu' | 'move' | null>(null)
+  const [picker, setPicker] = useState<'icon' | 'cover' | 'tpl' | 'menu' | 'move' | 'hist' | null>(null)
   const [trashOpen, setTrashOpen] = useState(false)
   /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
   const ed = useRef<any>(null)
   const [kaiMenu, setKaiMenu] = useState(false)
+  const [rev, setRev] = useState(0)
   const [kaiOut, setKaiOut] = useState<{ acts: Action[]; on: Record<number, boolean> } | null>(null)
   useEffect(() => { setKaiOut(null); setKaiMenu(false) }, [sel])
   const note = data.notes.find(n => n.id === sel)
@@ -169,12 +170,19 @@ export default function Notes() {
                 <button onClick={() => kaiTool('tags')}>🏷️ Sugerir tags</button>
               </motion.div>}</AnimatePresence></div>}
             <div style={{ position: 'relative' }}><Btn variant="ghost icon" title="Mais" onClick={() => setPicker(picker === 'menu' ? null : 'menu')}>⋯</Btn>
-              <AnimatePresence>{(picker === 'menu' || picker === 'move') && <motion.div className="pmenu" initial={{ opacity: 0, y: -6, scale: .97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0 }} transition={spring}>
-                {picker === 'menu' ? <>
+              <AnimatePresence>{(picker === 'menu' || picker === 'move' || picker === 'hist') && <motion.div className="pmenu" initial={{ opacity: 0, y: -6, scale: .97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0 }} transition={spring}>
+                {picker === 'hist' ? <>
+                  <div className="slash-t">Histórico de versões</div>
+                  {!note.versions?.length && <div className="muted" style={{ padding: '6px 10px', fontSize: 13 }}>Ainda não há versões antigas. Elas são guardadas a cada 10 min de edição.</div>}
+                  {note.versions?.map((v, i) => <button key={i} title={v.body.slice(0, 200)} onClick={() => { if (!confirm(`Voltar para a versão de ${new Date(v.at).toLocaleString('pt-BR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}? (a atual vira uma versão no histórico)`)) return; upsertNote({ id: note.id, versions: [{ at: note.updatedAt, title: note.title, body: note.body }, ...(note.versions ?? [])].slice(0, 10) }); save({ title: v.title, body: v.body, doc: undefined }); setRev(r => r + 1); setPicker(null); toast('Versão restaurada · Ctrl+Z desfaz') }}>
+                    🕘 {new Date(v.at).toLocaleString('pt-BR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })} <span className="muted" style={{ fontSize: 12 }}>· {v.body.split(/\s+/).filter(Boolean).length} palavras</span></button>)}
+                </> : picker === 'menu' ? <>
                   <button onClick={() => { duplicate(note); setPicker(null) }}>⧉ Duplicar</button>
                   <button onClick={() => setPicker('move')}>↪ Mover para…</button>
                   <button onClick={() => { save({ wide: !note.wide }); setPicker(null) }}>↔ {note.wide ? 'Largura normal' : 'Largura total'}</button>
+                  <button onClick={() => setPicker('hist')}>🕘 Histórico de versões {note.versions?.length ? `(${note.versions.length})` : ''}</button>
                   <button onClick={() => { exportMd(note); setPicker(null) }}>⬇ Exportar .md</button>
+                  <button onClick={() => { setPicker(null); document.documentElement.classList.add('print-note'); setTimeout(() => { window.print(); document.documentElement.classList.remove('print-note') }, 80) }}>🖨 Exportar PDF / imprimir</button>
                   {!note.cover && <button onClick={() => setPicker('cover')}>🖼 Adicionar capa</button>}
                   <button className="danger" onClick={() => { const parent = note.parentId; removeNote(note.id); setPicker(null); setSel(parent ?? data.notes.find(n => n.id !== note.id && !n.parentId && !n.trashed)?.id) }}>🗑 Mover para a lixeira</button>
                 </> : <>
@@ -205,7 +213,7 @@ export default function Notes() {
         {parentDb && <div className="props">{parentDb.db!.props.map(p => <div key={p.id} className="prop-r"><span className="prop-n">{p.name}</span>
           <PropValue prop={p} value={note.props?.[p.id]} onChange={v => save({ props: { ...note.props, [p.id]: v } })} onAddOption={name => upsertNote({ id: parentDb.id, db: { ...parentDb.db!, props: parentDb.db!.props.map(x => x.id === p.id ? { ...x, options: [...(x.options ?? []), { name, color: '#c9a7ff' }] } : x) } })} /></div>)}</div>}
         {note.db ? <Database db={note} open={open} /> :
-          <Suspense fallback={<div className="skel">{[90, 70, 82, 55, 76].map((w, i) => <i key={i} style={{ width: `${w}%` }} />)}</div>}><NotionEditor key={note.id} onReady={e => { ed.current = e }} onKai={kaiTool} doc={note.doc} body={note.body} onChange={(doc, body) => save({ doc, body })} onLink={link}
+          <Suspense fallback={<div className="skel">{[90, 70, 82, 55, 76].map((w, i) => <i key={i} style={{ width: `${w}%` }} />)}</div>}><NotionEditor key={note.id + ':' + rev} onReady={e => { ed.current = e }} onKai={kaiTool} doc={note.doc} body={note.body} onChange={(doc, body) => save({ doc, body })} onLink={link}
             page={id => { const p = data.notes.find(n => n.id === id && !n.trashed); return p && { title: p.title, icon: p.icon, open: () => open(p.id) } }}
             renderDb={id => { const db = data.notes.find(n => n.id === id && n.db && !n.trashed); return db ? <div>
               <button className="bdb-t" onClick={() => open(db.id)}>{db.icon} {db.title || 'Banco de dados'} <span className="muted">↗</span></button><Database db={db} open={open} /></div> : null }}

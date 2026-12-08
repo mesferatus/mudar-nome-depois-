@@ -27,6 +27,8 @@ export interface Note {
   db?: DbSchema
   /** documento do editor (blocos); o body em Markdown é gerado a partir dele */
   doc?: unknown[]
+  /** versões anteriores do texto (mais recente primeiro) */
+  versions?: { at: string; title: string; body: string }[]
   props?: Record<string, string | number | boolean | undefined>
 }
 export type PropType = 'text' | 'number' | 'select' | 'date' | 'checkbox'
