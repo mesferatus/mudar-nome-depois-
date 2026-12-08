@@ -24,7 +24,6 @@
     "@capacitor/core": "^6.2.3",
     "@mantine/core": "^8.3.18",
     "@mantine/hooks": "^8.3.18",
-    "@mlc-ai/web-llm": "^0.2.89",
     "electron-updater": "^6.8.11",
     "exceljs": "^4.4.0",
     "framer-motion": "^14.14.0",

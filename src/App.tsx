@@ -10,7 +10,6 @@ import { syncOutlook, syncIcsUrl } from './lib/integrations'
 import { Onboarding } from './components/Onboarding'
 import { FocusTimer } from './components/FocusTimer'
 import { useReminders } from './lib/reminders'
-import { autoPrepareAI } from './lib/ai'
 import Dashboard from './views/Dashboard'
 import Calendar from './views/Calendar'
 import Board from './views/Board'
@@ -170,7 +169,6 @@ function Shell() {
   const prev = useRef(order)
   const dir = order >= prev.current ? 1 : -1
   useEffect(() => { prev.current = order }, [order])
-  useEffect(() => { if (!data.settings.onboarded) return; const t = setTimeout(() => { autoPrepareAI() }, 5000); return () => clearTimeout(t) }, [data.settings.onboarded])
   const hello = (() => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite' })()
 
   return <div className={`app ${compact ? 'compact' : ''}`}>
