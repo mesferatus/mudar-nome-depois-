@@ -3,9 +3,29 @@
  * Onde não existir (alguns apps Android), dá para usar o 🎤 do teclado do celular, que funciona em qualquer campo.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
-export const voiceSupported = () => typeof window !== 'undefined' && !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition)
+import { Capacitor } from '@capacitor/core'
+import { SpeechRecognition as Native } from '@capacitor-community/speech-recognition'
+
+const native = () => { try { return Capacitor.isNativePlatform() } catch { return false } }
+export const voiceSupported = () => native() || (typeof window !== 'undefined' && !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition))
+
+/** No app Android: usa o reconhecimento de voz do próprio celular (janelinha do Google). */
+function listenNative(onText: (finalText: string, interim: string) => void, onEnd: (err?: string) => void) {
+  let cancelled = false
+  ;(async () => {
+    try {
+      const perm = await Native.requestPermissions()
+      if (perm.speechRecognition !== 'granted') return onEnd('permissao')
+      const r = await Native.start({ language: 'pt-BR', maxResults: 1, popup: true, partialResults: false, prompt: 'Fale com a Kai…' })
+      if (!cancelled && r?.matches?.[0]) onText(r.matches[0], '')
+      onEnd()
+    } catch (e) { onEnd(cancelled ? undefined : String((e as Error)?.message ?? e)) }
+  })()
+  return () => { cancelled = true; Native.stop().catch(() => {}); onEnd() }
+}
 
 export function listen(onText: (finalText: string, interim: string) => void, onEnd: (err?: string) => void) {
+  if (native()) return listenNative(onText, onEnd)
   const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
   if (!SR) { onEnd('sem-suporte'); return () => {} }
   const r = new SR()

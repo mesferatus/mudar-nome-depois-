@@ -146,6 +146,15 @@ function Shell() {
   useEffect(() => { document.title = `${cur.l} · Kairotec` }, [cur.l])
   const overdue = data.tasks.filter(t => t.status !== 'done' && t.due && t.due < new Date().toISOString().slice(0, 10)).length
   const [more, setMore] = useState(false)
+  // humor da Kai conforme o seu dia (PC e celular)
+  const kaiMood = (() => {
+    const h = new Date().getHours(), t = new Date().toISOString().slice(0, 10)
+    const hoje = data.tasks.filter(x => x.due === t), feitas = hoje.filter(x => x.status === 'done')
+    if (h >= 22 || h < 6) return { mood: 'sleep' as const, tip: 'zzz… hora de descansar 🌙' }
+    if (hoje.length && feitas.length === hoje.length) return { mood: 'happy' as const, tip: 'Tudo de hoje feito! 🎉' }
+    if (overdue) return { mood: 'wow' as const, tip: `${overdue} ${overdue === 1 ? 'entrega atrasada' : 'entregas atrasadas'} 👀` }
+    return { mood: 'idle' as const, tip: 'toque ou arraste 💬' }
+  })()
   // um só botão de criar, que entende a tela: página em Notas, evento no Calendário, tarefa no resto
   const create = () => view === 'notas' ? window.dispatchEvent(new Event('kairotec:new-page')) : quick({ kind: view === 'calendario' ? 'event' : 'task' })
   // abertura animada (PC e celular), uma vez por abertura do app
@@ -184,11 +193,11 @@ function Shell() {
     <header className="topbar">
       <Logo size={40} />
       <div className="t"><b>kairotec<span style={{ color: 'var(--accent)' }}>.</span></b><span>{hello}{data.settings.userName ? `, ${data.settings.userName.split(' ')[0]}` : ''}</span></div>
-      <KaiBuddy size={46} level={data.settings.kaiXp ?? 0} onTap={() => setView('assistente')} />
+      <KaiBuddy size={46} mood={kaiMood.mood} level={data.settings.kaiXp ?? 0} onTap={() => setView('assistente')} />
       <motion.button whileTap={{ scale: .88 }} className={`tb-me ${more ? 'on' : ''}`} aria-label="Mais" onClick={() => setMore(m => !m)}>
         {(data.settings.userName || 'K').trim()[0].toUpperCase()}</motion.button>
     </header>
-    {view !== 'assistente' && <div className="kai-float"><KaiBuddy size={50} level={data.settings.kaiXp ?? 0} onTap={() => setView('assistente')} /><span className="kai-tip"><span><b>Kai</b> · toque ou arraste 💬</span><small><i className="dot" style={{ background: sync.status === 'error' ? 'var(--bad)' : sync.cloudName || sync.excelName ? 'var(--ok)' : 'var(--faint)' }} />{sync.status === 'error' ? 'Erro ao sincronizar' : sync.cloudName || sync.excelName ? (sync.lastSaved ? `Sincronizado ${sync.lastSaved}` : 'Conectado') : window.kairotecDesktop ? 'Só neste computador' : 'Só neste navegador'}</small></span></div>}
+    {view !== 'assistente' && <div className="kai-float"><KaiBuddy size={50} mood={kaiMood.mood} level={data.settings.kaiXp ?? 0} onTap={() => setView('assistente')} /><span className="kai-tip"><span><b>Kai</b> · {kaiMood.tip}</span><small><i className="dot" style={{ background: sync.status === 'error' ? 'var(--bad)' : sync.cloudName || sync.excelName ? 'var(--ok)' : 'var(--faint)' }} />{sync.status === 'error' ? 'Erro ao sincronizar' : sync.cloudName || sync.excelName ? (sync.lastSaved ? `Sincronizado ${sync.lastSaved}` : 'Conectado') : window.kairotecDesktop ? 'Só neste computador' : 'Só neste navegador'}</small></span></div>}
     <AnimatePresence>{more && <motion.div className="sheet-bg" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMore(false)}>
       <motion.div className="sheet" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 380, damping: 34 }}
         drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: .5 }} onDragEnd={(_, i) => i.offset.y > 80 && setMore(false)} onClick={e => e.stopPropagation()}>

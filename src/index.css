@@ -1220,3 +1220,25 @@ body {
 .prj-adate { width: 150px; flex: none; }
 @media (max-width: 760px) { .prj-add { flex-wrap: wrap; } .prj-add .input { flex: 1 1 140px; } .prj-adate { width: auto; flex: 1 1 120px; } .prj-md { width: 118px; } }
 @media (max-width: 760px) { .prj-task .chip { display: none; } .prj-task { padding: 6px 2px; } }
+
+/* ---------- polimento visual (PC e celular) ---------- */
+@media (min-width: 900px) {
+  /* Rotinas: cartões do tamanho do conteúdo; o resultado aparece embaixo e rola */
+  .routines { grid-template-rows: none; grid-auto-rows: min-content; align-content: start; overflow: auto; }
+  .routines .out { max-height: 38vh; }
+}
+@media (max-width: 760px) {
+  /* Entregas: filtros numa linha e cartões mais enxutos */
+  .head .input, .head select.input { height: 42px; font-size: 15px; }
+  .head .seg { width: 100%; } .head .seg button { flex: 1; }
+  .col { padding: 12px; } .col-h { margin-bottom: 8px; }
+  .tcard { padding: 11px 12px; border-radius: 14px; }
+  .tcard .t { font-size: 15px; }
+  .tcard .meta .chip { font-size: 12px; padding: 3px 9px; }
+  /* Notas: topo em uma linha só — só a página atual, Kai e ⋯ */
+  .crumbs { flex-wrap: nowrap; min-height: 44px; }
+  .crumbs > span:not(.muted) { display: none; }
+  .crumbs > .muted { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crumbs > span[style*="flex: 1"] { display: none; }
+  .kai-pg-btn { padding: 3px 8px 3px 4px; }
+}
