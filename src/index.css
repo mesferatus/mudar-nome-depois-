@@ -1242,3 +1242,13 @@ body {
   .crumbs > span[style*="flex: 1"] { display: none; }
   .kai-pg-btn { padding: 3px 8px 3px 4px; }
 }
+/* exportar página em PDF: imprime só a página aberta */
+@media print {
+  html.print-note body * { visibility: hidden !important; }
+  html.print-note .neditor, html.print-note .neditor * { visibility: visible !important; }
+  html.print-note .neditor { position: absolute; inset: 0; overflow: visible; }
+  html.print-note .crumbs, html.print-note .comments, html.print-note .subpages, html.print-note .kai-out, html.print-note .nhover, html.print-note .cover-act { display: none !important; }
+  html.print-note body, html.print-note .neditor { background: #fff !important; color: #111 !important; }
+  html.print-note .bn-container { --bn-colors-editor-text: #111 !important; }
+}
+.confetti { position: fixed; inset: 0; z-index: 250; pointer-events: none; overflow: hidden; } .confetti i { position: absolute; top: 0; display: block; }

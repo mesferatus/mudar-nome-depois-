@@ -146,6 +146,12 @@ function Shell() {
   useEffect(() => { document.title = `${cur.l} · Kairotec` }, [cur.l])
   const overdue = data.tasks.filter(t => t.status !== 'done' && t.due && t.due < new Date().toISOString().slice(0, 10)).length
   const [more, setMore] = useState(false)
+  // festa: concluiu tudo o que vencia hoje → confete
+  const [party, setParty] = useState(0)
+  const todayKey = new Date().toISOString().slice(0, 10)
+  const dueToday = data.tasks.filter(x => x.due === todayKey), allDone = dueToday.length > 0 && dueToday.every(x => x.status === 'done')
+  const wasDone = useRef(allDone)
+  useEffect(() => { if (allDone && !wasDone.current) { setParty(p => p + 1); toast('Tudo de hoje feito! A Kai está orgulhosa 🎉'); navigator.vibrate?.([30, 60, 30]) } wasDone.current = allDone }, [allDone]) // eslint-disable-line react-hooks/exhaustive-deps
   // humor da Kai conforme o seu dia (PC e celular)
   const kaiMood = (() => {
     const h = new Date().getHours(), t = new Date().toISOString().slice(0, 10)
@@ -198,6 +204,7 @@ function Shell() {
         {(data.settings.userName || 'K').trim()[0].toUpperCase()}</motion.button>
     </header>
     {view !== 'assistente' && <div className="kai-float"><KaiBuddy size={50} mood={kaiMood.mood} level={data.settings.kaiXp ?? 0} onTap={() => setView('assistente')} /><span className="kai-tip"><span><b>Kai</b> · {kaiMood.tip}</span><small><i className="dot" style={{ background: sync.status === 'error' ? 'var(--bad)' : sync.cloudName || sync.excelName ? 'var(--ok)' : 'var(--faint)' }} />{sync.status === 'error' ? 'Erro ao sincronizar' : sync.cloudName || sync.excelName ? (sync.lastSaved ? `Sincronizado ${sync.lastSaved}` : 'Conectado') : window.kairotecDesktop ? 'Só neste computador' : 'Só neste navegador'}</small></span></div>}
+    <AnimatePresence>{party > 0 && <Confetti key={party} done={() => setParty(0)} />}</AnimatePresence>
     <AnimatePresence>{more && <motion.div className="sheet-bg" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMore(false)}>
       <motion.div className="sheet" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 380, damping: 34 }}
         drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: .5 }} onDragEnd={(_, i) => i.offset.y > 80 && setMore(false)} onClick={e => e.stopPropagation()}>
@@ -243,6 +250,15 @@ const MORE = [
   { id: 'rotinas', l: 'Rotinas', d: 'Hábitos e recorrências', icon: 'bolt', bg: 'linear-gradient(135deg, #ffc27a, #f0884a)' },
   { id: 'ajustes', l: 'Ajustes', d: 'Tema, conexões, dados', icon: 'gear', bg: 'linear-gradient(135deg, #b9b2ad, #7d726c)' },
 ] as const
+
+const CONF = Array.from({ length: 46 }, (_, i) => ({ x: Math.random() * 100, d: Math.random() * .5, r: Math.random() * 540 - 270, s: 6 + Math.random() * 7, c: ['var(--accent)', 'var(--ok)', 'var(--warn)', 'var(--info)', 'var(--c2)', 'var(--kai-cheek)'][i % 6], round: i % 3 === 0 }))
+function Confetti({ done }: { done: () => void }) {
+  useEffect(() => { const t = setTimeout(done, 2600); return () => clearTimeout(t) }, [done])
+  return <motion.div className="confetti" aria-hidden initial={{ opacity: 1 }} exit={{ opacity: 0 }}>
+    {CONF.map((c, i) => <motion.i key={i} style={{ left: `${c.x}%`, width: c.s, height: c.round ? c.s : c.s * .45, background: c.c, borderRadius: c.round ? '50%' : 2 }}
+      initial={{ y: -30, rotate: 0, opacity: 1 }} animate={{ y: '105vh', rotate: c.r, x: [0, 20, -14, 8], opacity: [1, 1, .8, 0] }} transition={{ duration: 2.2 + c.d, delay: c.d, ease: 'easeIn' }} />)}
+  </motion.div>
+}
 
 export default function App() {
   return <MotionConfig reducedMotion="user"><StoreProvider><EditorsProvider><Shell /></EditorsProvider></StoreProvider></MotionConfig>

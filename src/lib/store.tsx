@@ -191,7 +191,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     },
     removeEvent: (id) => { keep(); mut(d => ({ ...d, events: d.events.filter(x => x.id !== id) })); undoable('Evento excluído') },
     upsertNote: (n) => {
-      const res = { title: 'Sem título', body: '', folder: 'Geral', tags: [], ...ref.current.notes.find(x => x.id === n.id), ...n, id: n.id ?? uid(), updatedAt: new Date().toISOString() } as Note
+      const prev = ref.current.notes.find(x => x.id === n.id)
+      const res = { title: 'Sem título', body: '', folder: 'Geral', tags: [], ...prev, ...n, id: n.id ?? uid(), updatedAt: new Date().toISOString() } as Note
+      // histórico de versões: guarda o texto anterior a cada 10 min de edição (até 10 versões)
+      if (prev && n.body !== undefined && n.body !== prev.body && prev.body.trim() && prev.body.length < 60000) {
+        const last = prev.versions?.[0]
+        if (!last || Date.now() - new Date(last.at).getTime() > 10 * 60000) res.versions = [{ at: prev.updatedAt, title: prev.title, body: prev.body }, ...(prev.versions ?? [])].slice(0, 10)
+      }
       mut(d => ({ ...d, notes: upsert(d.notes, res) })); return res
     },
     removeNote: (id) => {
