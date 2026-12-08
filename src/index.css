@@ -922,10 +922,7 @@ body {
   background-image: radial-gradient(color-mix(in srgb, var(--text) 10%, transparent) 1px, transparent 1.3px);
   background-size: 22px 22px; background-attachment: fixed;
 }
-.card { border-radius: 14px; box-shadow: 3px 4px 0 color-mix(in srgb, var(--line) 85%, transparent); }
 .card-h h3, .card-h b { letter-spacing: -.01em; }
-.sec-group { border-radius: 14px; box-shadow: 3px 4px 0 color-mix(in srgb, var(--line) 85%, transparent); }
-.action { border-radius: 12px; box-shadow: 2px 3px 0 color-mix(in srgb, var(--line) 85%, transparent); flex-direction: row; justify-content: center; padding: 11px 8px; gap: 8px; }
 .action .circ { width: 32px; height: 32px; border-radius: 9px; }
 
 /* faixa da semana + linha do tempo */
