@@ -79,6 +79,16 @@ function setupTray() {
 }
 
 // ---------- integrações chamadas pela interface ----------
+// Abrir pastas/arquivos ligados às entregas (caminho local ou link do OneDrive/SharePoint)
+ipcMain.handle('kairotec:open', async (_e, target) => {
+  if (typeof target !== 'string' || !target) return { ok: false }
+  if (/^https:\/\//i.test(target)) { await shell.openExternal(target); return { ok: true } }
+  if (/^[a-z]+:/i.test(target) && !/^[a-z]:[\\/]/i.test(target)) return { ok: false, error: 'Endereço não permitido' }
+  if (/\.(exe|bat|cmd|com|ps1|vbs|vbe|js|jse|wsf|wsh|msi|msp|scr|lnk|hta|cpl|reg|jar)$/i.test(target)) return { ok: false, error: 'Por segurança, o Kairotec não abre programas' }
+  const err = await shell.openPath(target)
+  return err ? { ok: false, error: err } : { ok: true }
+})
+
 ipcMain.handle('kairotec:prefs', (_e, p) => {
   if (p) {
     writePrefs(p)

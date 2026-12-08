@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { AnimatePresence, motion, useAnimationControls } from 'framer-motion'
 
 /*
@@ -22,8 +22,54 @@ export const kaiLevel = (xp = 0) => {
   return { n: i + 1, ...KAI_LEVELS[i], next, pct: next ? Math.round(((xp - KAI_LEVELS[i].xp) / (next.xp - KAI_LEVELS[i].xp)) * 100) : 100 }
 }
 
-export function KaiFace({ size = 48, mood = 'idle', look = { x: 0, y: 0 }, level = 0 }: { size?: number; mood?: Mood; look?: { x: number; y: number }; level?: number }) {
+/** Tema atual (a Kai muda de forma conforme o tema). */
+const themeStore = {
+  get: () => (typeof document === 'undefined' ? 'kai' : document.documentElement.dataset.theme ?? 'cafe'),
+  sub: (cb: () => void) => { const o = new MutationObserver(cb); o.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); return () => o.disconnect() },
+}
+export const useKaiForm = () => useSyncExternalStore(themeStore.sub, themeStore.get, () => 'kai')
+
+/** Corpo da Kai em cada tema. */
+function Body({ form }: { form: string }) {
+  const f = 'var(--kai-body)'
+  if (form === 'nuvem') return <g fill={f}><circle cx="22" cy="38" r="12" /><circle cx="42" cy="38" r="12" /><circle cx="32" cy="28" r="14" /><circle cx="20" cy="27" r="8" /><circle cx="44" cy="27" r="8" /><rect x="12" y="34" width="40" height="22" rx="11" /></g>
+  if (form === 'abobora') return <g><ellipse cx="22" cy="37" rx="12" ry="19" fill={f} /><ellipse cx="42" cy="37" rx="12" ry="19" fill={f} /><ellipse cx="32" cy="36" rx="14" ry="21" fill={f} />
+    <path d="M24 20q-4 16 0 33M40 20q4 16 0 33" stroke="var(--kai-ink)" strokeOpacity=".18" strokeWidth="1.6" fill="none" /></g>
+  if (form === 'morango') return <g><path d="M32 15c15 0 23 6 23 17 0 13-13 25-23 25S9 45 9 32c0-11 8-17 23-17z" fill={f} />
+    {[[18, 28], [46, 28], [24, 50], [40, 50], [14, 38], [50, 38]].map(([x, y], i) => <ellipse key={i} cx={x} cy={y} rx="1.2" ry="1.8" fill="#ffe3a3" opacity=".9" />)}</g>
+  return <path d="M32 13c13 0 22 9.5 22 22.5S45.5 57 32 57 10 48.5 10 35.5 19 13 32 13z" fill={f} />
+}
+
+/** Acessório de cabeça/fundo de cada tema. back = desenhado atrás do corpo. */
+function Extra({ form, back }: { form: string; back?: boolean }) {
+  const acc = 'var(--kai-acc)'
+  if (back) {
+    if (form === 'gotico') return <g fill="var(--kai-acc)"><path d="M12 32 Q-2 22 1 40 Q6 36 8 42 Q11 37 14 41Z" /><path d="M52 32 Q66 22 63 40 Q58 36 56 42 Q53 37 50 41Z" /></g>
+    if (form === 'lavanda') return <g fill="var(--kai-body)"><ellipse cx="22" cy="10" rx="5" ry="13" transform="rotate(-14 22 10)" /><ellipse cx="42" cy="10" rx="5" ry="13" transform="rotate(14 42 10)" />
+      <ellipse cx="22" cy="11" rx="2.4" ry="9" transform="rotate(-14 22 11)" fill="var(--kai-cheek)" opacity=".7" /><ellipse cx="42" cy="11" rx="2.4" ry="9" transform="rotate(14 42 11)" fill="var(--kai-cheek)" opacity=".7" /></g>
+    return null
+  }
+  switch (form) {
+    case 'morango': return <g fill="#5fb86a"><path d="M32 17 l-9 -6 5 7z M32 17 l9 -6 -5 7z M32 17 l-3 -9 3 4 3 -4z" /><rect x="31" y="6" width="2" height="6" rx="1" fill="#4a9a55" /></g>
+    case 'abobora': return <g><path d="M32 16 q-1 -7 4 -10" stroke="#6b8f3a" strokeWidth="3.4" fill="none" strokeLinecap="round" /><path d="M36 8 q7 -2 9 3 q-6 1 -9 -3z" fill="#7fb04a" /></g>
+    case 'bruxinha': return <g><path d="M18 20 Q32 -6 46 18 Z" fill={acc} /><path d="M38 6 q8 -4 10 2" stroke={acc} strokeWidth="3" fill="none" strokeLinecap="round" /><ellipse cx="32" cy="20" rx="20" ry="4.5" fill={acc} />
+      <rect x="22" y="15" width="20" height="3.5" fill="var(--kai-star)" opacity=".9" /><path d="M32 13.5l.9 1.8 2 .3-1.4 1.4.3 2-1.8-1-1.8 1 .3-2-1.4-1.4 2-.3z" fill="var(--kai-star)" /></g>
+    case 'gotico': return <g><path d="M29.5 48l1.2 3 1.2-3M33.3 48l1.2 3 1.2-3" fill="#fff" stroke="#fff" strokeWidth=".6" strokeLinejoin="round" /><path d="M24 15l-3-7 6 4zM40 15l3-7-6 4z" fill={acc} /></g>
+    case 'nuvem': return <g fill="var(--kai-star)"><path d="M49 12l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z" /><circle cx="14" cy="14" r="1.6" opacity=".8" /></g>
+    case 'jardim': return <g>{[[18, 18, '#ff9fb5'], [26, 14, '#ffd36b'], [34, 13, '#ff9fb5'], [42, 15, '#c9a7ff'], [48, 20, '#ffd36b']].map(([x, y, c], i) => <g key={i} transform={`translate(${x} ${y})`}>{[0, 72, 144, 216, 288].map(a => <circle key={a} cx={Math.cos(a * Math.PI / 180) * 2.6} cy={Math.sin(a * Math.PI / 180) * 2.6} r="2" fill={c as string} />)}<circle r="1.5" fill="#fff6c8" /></g>)}</g>
+    case 'cafe': return <g stroke="var(--kai-body)" strokeOpacity=".7" strokeWidth="2" fill="none" strokeLinecap="round">{[24, 32, 40].map((x, i) => <motion.path key={x} d={`M${x} 12 q-3 -4 0 -7 q3 -3 0 -6`} animate={{ y: [2, -2, 2], opacity: [.3, .9, .3] }} transition={{ repeat: Infinity, duration: 2.4, delay: i * .4 }} />)}</g>
+    case 'vinho': return <g><ellipse cx="30" cy="15" rx="15" ry="5.5" transform="rotate(-8 30 15)" fill={acc} /><rect x="29" y="6.5" width="2.4" height="4" rx="1.2" fill={acc} /></g>
+    case 'noite': return <g><path d="M14 22 Q20 4 40 8 Q54 12 56 26 Q50 16 34 17 Q22 18 14 22Z" fill={acc} /><circle cx="56" cy="27" r="3.6" fill="#fff" /><path d="M14 22 Q32 14 50 20" stroke="#fff" strokeOpacity=".7" strokeWidth="3" fill="none" strokeLinecap="round" /></g>
+    case 'oliva': return <g><path d="M32 14 V7" stroke="#6b8f3a" strokeWidth="2.4" strokeLinecap="round" /><path d="M32 9 q-9 -6 -11 1 q7 3 11 -1z M32 8 q8 -7 11 0 q-6 4 -11 0z" fill="#8fbf5a" /></g>
+    case 'creme': return <g transform="translate(32 14)"><path d="M0 0 L-9 -6 V6Z M0 0 L9 -6 V6Z" fill="var(--kai-cheek)" /><circle r="2.6" fill="var(--kai-cheek)" stroke="#fff" strokeOpacity=".6" /></g>
+    default: return null
+  }
+}
+const HAS_OWN_TOP = new Set(['cafe', 'nuvem', 'morango', 'abobora', 'bruxinha', 'jardim', 'vinho', 'noite', 'oliva', 'creme', 'gotico', 'lavanda'])
+
+export function KaiFace({ size = 48, mood = 'idle', look = { x: 0, y: 0 }, level = 0, form: forced }: { size?: number; mood?: Mood; look?: { x: number; y: number }; level?: number; form?: string }) {
   const lv = kaiLevel(level).n
+  const themeForm = useKaiForm(), form = forced ?? themeForm
   const [blink, setBlink] = useState(false)
   useEffect(() => {
     if (mood !== 'idle' && mood !== 'think') return
@@ -37,12 +83,13 @@ export function KaiFace({ size = 48, mood = 'idle', look = { x: 0, y: 0 }, level
       : mood === 'wow' ? <circle cx={cx + ex} cy={36 + ey} r="4" fill="var(--kai-ink)" />
         : <motion.ellipse cx={cx + ex} cy={36 + ey} rx="3.2" animate={{ ry: blink ? .4 : 4.2 }} transition={{ duration: .07 }} fill="var(--kai-ink)" />
   return <svg width={size} height={size} viewBox="0 0 64 64" className="kai-face" aria-hidden>
+    <Extra form={form} back />
     {/* antena com estrelinha */}
-    <path d="M32 14 Q30 8 34 4" stroke="var(--kai-ink)" strokeOpacity=".5" strokeWidth="2" fill="none" strokeLinecap="round" />
+    {!HAS_OWN_TOP.has(form) && <><path d="M32 14 Q30 8 34 4" stroke="var(--kai-ink)" strokeOpacity=".5" strokeWidth="2" fill="none" strokeLinecap="round" />
     <motion.path d="M34 0.5 l1.6 3.3 3.6.5-2.6 2.5.6 3.6-3.2-1.7-3.2 1.7.6-3.6-2.6-2.5 3.6-.5z" fill="var(--kai-star)"
-      animate={{ rotate: [0, 18, -12, 0], scale: [1, 1.15, 1] }} transition={{ repeat: Infinity, duration: 3, ease: 'easeInOut' }} style={{ transformOrigin: '34px 5px' }} />
+      animate={{ rotate: [0, 18, -12, 0], scale: [1, 1.15, 1] }} transition={{ repeat: Infinity, duration: 3, ease: 'easeInOut' }} style={{ transformOrigin: '34px 5px' }} /></>}
     {/* corpo */}
-    <path d="M32 13c13 0 22 9.5 22 22.5S45.5 57 32 57 10 48.5 10 35.5 19 13 32 13z" fill="var(--kai-body)" />
+    <Body form={form} />
     <path d="M22 19c-5 3-8 8-8.5 14" stroke="#fff" strokeOpacity=".35" strokeWidth="3" fill="none" strokeLinecap="round" />
     {/* bracinhos */}
     <path d="M11 40q-5 1-5 5" stroke="var(--kai-body)" strokeWidth="5" strokeLinecap="round" fill="none" />
@@ -54,6 +101,7 @@ export function KaiFace({ size = 48, mood = 'idle', look = { x: 0, y: 0 }, level
       : mood === 'sleep' ? <path d="M30 46h4" stroke="var(--kai-ink)" strokeWidth="2" strokeLinecap="round" />
         : mood === 'wow' ? <ellipse cx="32" cy="47" rx="2.6" ry="3.2" fill="var(--kai-ink)" />
           : <path d="M28.5 44.5q3.5 3.6 7 0" stroke="var(--kai-ink)" strokeWidth="2.4" fill="none" strokeLinecap="round" />}
+    <Extra form={form} />
     {lv >= 6 && <path d="M12 30 Q4 46 10 58 L20 50 Z M52 30 Q60 46 54 58 L44 50 Z" fill="var(--kai-star)" opacity=".55" />}
     {lv >= 2 && lv < 5 && <g transform="translate(46 17) rotate(20)"><path d="M0 0 l-6 -4 v8z M0 0 l6 -4 v8z" fill="var(--kai-cheek)" /><circle r="1.8" fill="#fff" opacity=".8" /></g>}
     {lv >= 3 && <path d="M15 49 Q32 58 49 49 L49 53 Q32 62 15 53 Z" fill="var(--kai-cheek)" opacity=".9" />}

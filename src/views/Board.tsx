@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { useStore } from '../lib/store'
 import { Page, Icon, Seg, spring, Empty, DoneToggle, useIsMobile } from '../components/ui'
 import { useEditors } from '../components/editors'
+import { Projects } from '../components/Projects'
 import type { Status, Task } from '../lib/types'
 import { STATUS_LABEL } from '../lib/types'
 import { fmt, today, daysBetween, iso, addDays, parse } from '../lib/date'
@@ -15,7 +16,7 @@ export default function Board() {
   const { data, upsertTask, removeTask, toast, startTimer } = useStore(); const { editTask, quick } = useEditors()
   const [over, setOver] = useState<Status>()
   const [pf, setPf] = useState<string>('all')
-  const [view, setView] = useState<'quadro' | 'lista'>('quadro')
+  const [view, setView] = useState<'quadro' | 'lista' | 'projetos'>('quadro')
   const [q, setQ] = useState('')
   const t = today()
   const mobile = useIsMobile()
@@ -50,10 +51,10 @@ export default function Board() {
     <div className="head"><div><h1>Entregas</h1><p>Arraste entre colunas · ou pelo teclado: Tab seleciona, ← → move, Espaço conclui</p></div><div className="sp" />
       <input className="input" placeholder="Filtrar…" value={q} onChange={e => setQ(e.target.value)} style={{ width: 180 }} />
       <select className="input" value={pf} onChange={e => setPf(e.target.value)} style={{ width: 170 }}><option value="all">Todos os projetos</option>{data.projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-      <Seg value={view} onChange={setView} options={[{ v: 'quadro', l: 'Quadro' }, { v: 'lista', l: 'Lista' }]} />
+      <Seg value={view} onChange={setView} options={[{ v: 'quadro', l: 'Quadro' }, { v: 'lista', l: 'Lista' }, { v: 'projetos', l: 'Projetos' }]} />
       </div>
 
-    <div className="fill">{view === 'quadro' ? <div className="board">{COLS.map(s => {
+    <div className="fill">{view === 'projetos' ? <div className="scroll" style={{ height: '100%' }}><Projects filter={pf} /></div> : view === 'quadro' ? <div className="board">{COLS.map(s => {
       const items = tasks.filter(x => x.status === s).sort((a, b) => (a.due ?? '9').localeCompare(b.due ?? '9'))
       return <div key={s} data-status={s} className={`col ${over === s ? 'drop' : ''}`} onDragOver={e => { e.preventDefault(); setOver(s) }} onDragLeave={() => setOver(undefined)}
         onDrop={e => { setOver(undefined); upsertTask({ id: e.dataTransfer.getData('text'), status: s }) }}>

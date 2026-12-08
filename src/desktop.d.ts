@@ -7,6 +7,8 @@ interface Window {
     onQuick: (cb: () => void) => void
     prefs: (p?: Record<string, unknown>) => Promise<{ startup?: boolean; tray?: boolean; version?: string }>
     outlook: () => Promise<{ ok: boolean; items?: import('./lib/outlook').OutlookItem[]; error?: string }>
+    open: (target: string) => Promise<{ ok: boolean; error?: string }>
+    pathOf: (file: File) => string
     fetch: (req: { url: string; method?: string; headers?: Record<string, string>; body?: string }) => Promise<{ ok: boolean; status: number; text: string }>
   }
 }
