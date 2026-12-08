@@ -188,7 +188,7 @@ function Shell() {
       <motion.button whileTap={{ scale: .88 }} className={`tb-me ${more ? 'on' : ''}`} aria-label="Mais" onClick={() => setMore(m => !m)}>
         {(data.settings.userName || 'K').trim()[0].toUpperCase()}</motion.button>
     </header>
-    {view !== 'assistente' && <div className="kai-float"><KaiBuddy size={62} level={data.settings.kaiXp ?? 0} onTap={() => setView('assistente')} /><span className="kai-tip">Oi! Me arraste ou toque 💬</span></div>}
+    {view !== 'assistente' && <div className="kai-float"><KaiBuddy size={50} level={data.settings.kaiXp ?? 0} onTap={() => setView('assistente')} /><span className="kai-tip">Oi! Me arraste ou toque 💬</span></div>}
     <AnimatePresence>{more && <motion.div className="sheet-bg" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMore(false)}>
       <motion.div className="sheet" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 380, damping: 34 }}
         drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: .5 }} onDragEnd={(_, i) => i.offset.y > 80 && setMore(false)} onClick={e => e.stopPropagation()}>

@@ -1092,3 +1092,26 @@ body {
   .rc-tear { display: none; }
 }
 .rc-over { z-index: 150 !important; background: rgba(0,0,0,.62) !important; backdrop-filter: blur(6px); }
+
+/* ---------- encaixe no PC ---------- */
+@media (min-width: 900px) {
+  /* menu lateral: rola sozinho se não couber (projetos nunca ficam cortados) */
+  .side { overflow-y: auto; scrollbar-width: none; }
+  .side::-webkit-scrollbar { display: none; }
+  .side-foot { padding-left: 64px; min-height: 44px; }
+  /* Kai mora no cantinho do menu lateral, sem cobrir conteúdo */
+  .kai-float { left: 14px; right: auto; bottom: 12px; flex-direction: row; }
+  .app.compact .kai-float { left: 12px; }
+  .app.compact .kai-tip { display: none; }
+  /* gráficos encolhem para caber no cartão */
+  .donut { height: 100%; min-height: 0; }
+  .donut-svg { flex: none; max-height: 100%; width: auto !important; aspect-ratio: 1; }
+  .dash .card-b { min-height: 0; overflow: hidden; }
+}
+@media (min-width: 900px) and (max-height: 860px) {
+  .head.home { display: none; }
+  .dash-top .planner { height: 214px; }
+  .dash { margin-top: 12px; gap: 12px; }
+}
+@media (min-width: 900px) { .planner .pl-body { flex: 1; min-height: 0; } }
+@media (min-width: 900px) { .side { padding-bottom: 72px; } }

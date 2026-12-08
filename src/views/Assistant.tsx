@@ -5,7 +5,7 @@ import { Btn, Card, Icon, Page, spring } from '../components/ui'
 import { applyActions, describe, type Action } from '../lib/ai'
 import { Receipt } from '../components/Receipt'
 import { KaiFace, kaiLevel, KAI_LEVELS, type Mood } from '../components/Kai'
-import { INTENTS, kai, norm, runIntent, type KaiReply } from '../lib/kai'
+import { brainSize, INTENTS, kai, norm, runIntent, type KaiReply } from '../lib/kai'
 
 type Msg = { role: 'user' | 'assistant'; content: string; acoes?: Action[]; applied?: boolean; sugestoes?: KaiReply['sugestoes']; pergunta?: string }
 const CHIPS = ['O que tenho hoje?', 'Por onde eu começo?', 'O que está atrasado?', 'Planeja minha semana', 'Resumo pro gestor', 'Como estou indo?']
@@ -119,8 +119,9 @@ export default function Assistant() {
           </div>
           <div className="muted" style={{ fontSize: 12.5, marginTop: 10 }}>Ela ganha XP a cada conversa (+1), ação feita (+3) e frase aprendida (+5). A cada nível, um acessório novo: {KAI_LEVELS.slice(1).map(l => l.item).join(', ')}.</div>
         </Card>
-        <Card title="Como a Kai aprende" sub="regras, sem internet">
+        <Card title="Como a Kai aprende" sub="regras + aprendizado de máquina">
           <div className="ai-steps"><p className="muted">Ela reconhece o pedido pelas palavras (“adia”, “cria”, “atrasado”…), entende datas e nomes de tarefas e propõe a ação. Nada muda sem você confirmar.</p>
+            <p className="muted">🧠 Quando nenhuma regra serve, um <b>modelo de aprendizado de máquina</b> (Naive Bayes) que roda aqui no aparelho adivinha o pedido pelas palavras. Ele treina com {brainSize(taught)} frases — e cada frase que você ensina entra no treino.</p>
             <p className="muted">Não entendeu? Escolha uma opção <b>ou só diga de outro jeito</b> — ela liga as duas frases sozinha.</p>
             <details><summary className="muted" style={{ cursor: 'pointer' }}>Tudo o que ela sabe fazer</summary><ul className="muted" style={{ fontSize: 13, paddingLeft: 18 }}>{INTENTS.filter(i => !['oi', 'valeu'].includes(i.id)).map(i => <li key={i.id}>{i.label}: “{i.exemplo}”</li>)}</ul></details>
           </div>

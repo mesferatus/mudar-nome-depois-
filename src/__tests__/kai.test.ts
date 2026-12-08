@@ -60,3 +60,14 @@ describe('Kai organiza ideias', () => {
     expect(r.ideias[0]).toMatch(/curva ABC/)
   })
 })
+
+describe('cérebro de ML da Kai', () => {
+  it('entende variações que as regras não pegam e aprende com o que você ensina', async () => {
+    const { detect } = await import('../lib/kai')
+    expect(detect('pendências vencidas?').intent?.id).toBe('atrasadas')
+    expect(detect('quais compromissos tenho').intent?.id).toBe('dia')
+    expect(detect('meus pepinos de hoje?').intent?.id).not.toBe('atrasadas')
+    const taught = [{ frase: 'pepinos', intent: 'atrasadas' }, { frase: 'meus pepinos', intent: 'atrasadas' }]
+    expect(detect('mostra os pepinos', taught).intent?.id).toBe('atrasadas')
+  })
+})
