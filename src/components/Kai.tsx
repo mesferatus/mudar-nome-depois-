@@ -135,7 +135,7 @@ export function KaiBuddy({ size = 44, onTap, label = 'Falar com a Kai', mood: fo
   const ctrl = useAnimationControls()
   const [state, setState] = useState<'idle' | 'drag' | 'fly' | 'land'>('idle')
   const dragged = useRef(false)
-  const mood: Mood = forced ?? (state === 'drag' ? 'wow' : state === 'land' ? 'happy' : 'idle')
+  const mood: Mood = state === 'drag' ? 'wow' : state === 'land' ? 'happy' : forced ?? 'idle'
 
   const comeBack = async () => {
     setState('fly')
