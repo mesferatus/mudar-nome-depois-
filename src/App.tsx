@@ -100,7 +100,7 @@ function Shell() {
   const [view, setView] = useState(() => { let v = 'inicio'; try { v = localStorage.getItem('kairotec:view') ?? 'inicio' } catch { /* ignore */ } return LEGACY[v] ?? (NAV.some(n => n.id === v) ? v : 'inicio') })
   const [pal, setPal] = useState(false)
   useReminders(data)
-  const { toast, replaceAll } = useStore()
+  const { toast, replaceAll, setSettings } = useStore()
   const live = useRef(data); live.current = data
   // conectar pelo QR/link do outro aparelho (#conectar=KT1…)
   useEffect(() => {
@@ -235,6 +235,14 @@ function Shell() {
     }, 6000)
     return () => clearTimeout(t)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // tema automático pelo horário
+  useEffect(() => {
+    const tick = () => { const a = live.current.settings.temaAuto; if (!a) return
+      const h = new Date().getHours(), de = a.de ?? 7, ate = a.ate ?? 19
+      const want = (de <= ate ? h >= de && h < ate : h >= de || h < ate) ? a.dia : a.noite
+      if (live.current.settings.theme !== want) setSettings({ theme: want }) }
+    tick(); const i = setInterval(tick, 60000); return () => clearInterval(i)
+  }, [data.settings.temaAuto]) // eslint-disable-line react-hooks/exhaustive-deps
   // revisão semanal automática: a partir de sexta, uma vez por semana
   useEffect(() => {
     const t = setTimeout(() => {

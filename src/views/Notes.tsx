@@ -89,6 +89,22 @@ export default function Notes() {
     if (opts.parentId) upsertNote({ id: opts.parentId, expanded: true })
     open(n.id); if (!opts.title) { let k = 0; const f = () => { const el = document.querySelector('.ntitle') as HTMLInputElement | null; if (el && !el.value) el.focus(); else if (k++ < 20) setTimeout(f, 80) }; setTimeout(f, 120) } return n
   }
+  const pdfIn = useRef<HTMLInputElement>(null)
+  const readPdf = async (f: File) => {
+    if (f.size > 40e6) { toast('PDF grande demais (máx. 40 MB)'); return }
+    toast('📄 A Kai está lendo o PDF…')
+    try {
+      const { pdfText, pdfToMd } = await import('../lib/pdf')
+      const { text, pages } = await pdfText(await f.arrayBuffer())
+      if (!text) { toast('Esse PDF parece ser só imagem (escaneado) — não tem texto para ler'); return }
+      const name = f.name.replace(/\.pdf$/i, '')
+      const n = create({ title: name, icon: '📕', folder: 'PDFs', tags: ['pdf'], body: pdfToMd(f.name, text, summarize(text, 3)) })
+      const acts = extractActions(data, text)
+      if (acts.length) setTimeout(() => setKaiOut({ acts, on: Object.fromEntries(acts.map((_, i) => [i, true])) }), 60)
+      toast(`📕 ${pages} ${pages === 1 ? 'página lida' : 'páginas lidas'}${acts.length ? ` · ${acts.length} ${acts.length === 1 ? 'tarefa encontrada' : 'tarefas encontradas'}` : ''}`)
+      return n
+    } catch (err) { toast('Não consegui ler esse PDF: ' + (err instanceof Error ? err.message : 'erro')) }
+  }
   const newDatabase = (parentId?: string, title = 'Banco de dados') => create({ title, icon: '🗂️', parentId, db: newDb() })
   const duplicate = (n: Note) => { const c = upsertNote({ ...n, id: undefined, title: `${n.title} (cópia)`, pinned: false }); open(c.id); toast('Página duplicada') }
   const [outline, setOutline] = useState(false)
@@ -154,7 +170,9 @@ export default function Notes() {
     <aside className="nlist">
       <div className="row" style={{ marginBottom: 12 }}>
         <input className="input" placeholder="Buscar em tudo…" value={q} onChange={e => setQ(e.target.value)} />
+        <Btn variant="icon ghost" onClick={() => pdfIn.current?.click()} aria-label="Ler PDF" title="📄 Ler PDF com a Kai">📄</Btn>
         <Btn variant="icon primary desk-only" onClick={() => create()} aria-label="Nova página"><Icon n="plus" /></Btn>
+        <input ref={pdfIn} type="file" accept="application/pdf,.pdf" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) readPdf(f) }} />
       </div>
       {q ? <div>{hits.length ? hits.map(n => <div key={n.id} className="titem" onClick={() => { open(n.id); setQ('') }}><span className="ticon">{n.icon ?? '📄'}</span><span className="tt">{n.title}</span></div>) : <div className="muted" style={{ padding: 10 }}>Nada encontrado</div>}</div> : <>
         {favs.length > 0 && <><div className="side-sec">Favoritos</div>{favs.map(n => <div key={n.id} className={`titem ${n.id === sel ? 'on' : ''}`} onClick={() => open(n.id)}><span className="tcaret" /><span className="ticon">{n.icon ?? '📄'}</span><span className="tt">{n.title}</span></div>)}</>}

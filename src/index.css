@@ -1447,3 +1447,4 @@ body {
 .outline button { text-align: left; background: none; border: 0; color: var(--muted); font: inherit; font-size: 13px; padding: 4px 8px; border-radius: 6px; cursor: pointer; }
 .outline button:hover { background: var(--card-2); color: var(--text); }
 @media (min-width: 1280px) { .outline { position: fixed; right: 24px; top: 120px; width: 200px; max-height: 60vh; overflow: auto; z-index: 3; background: var(--bg); } }
+.auto-theme { margin-top: 14px; padding: 12px; border-radius: 12px; background: var(--card-2); }

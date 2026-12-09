@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import { useStore } from '../lib/store'
 import { insights } from '../lib/insights'
+import { printMonthReport } from '../lib/printreport'
 import { Card, Page, Seg, CountUp, Empty, plural } from '../components/ui'
 
 /** Painel de BI pessoal: horas, prazos, lead time e ritmo, por período. */
@@ -16,7 +17,8 @@ export default function Insights() {
 
   return <Page>
     <div className="head"><div><h1>Insights</h1><p>Seu BI pessoal — como você entrega, onde vai seu tempo.</p></div><div className="sp" />
-      <Seg value={days} onChange={setDays} options={[{ v: '30', l: '30 dias' }, { v: '90', l: '90 dias' }, { v: '365', l: '12 meses' }]} /></div>
+      <Seg value={days} onChange={setDays} options={[{ v: '30', l: '30 dias' }, { v: '90', l: '90 dias' }, { v: '365', l: '12 meses' }]} />
+      <button className="btn sm ghost" style={{ marginLeft: 8 }} title="Relatório do mês em PDF" onClick={() => printMonthReport(data)}>⬇ PDF do mês</button></div>
     <div className="ins">
       <div className="kpis ins-k">
         {[
