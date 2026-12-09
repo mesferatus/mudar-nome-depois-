@@ -1,3 +1,4 @@
+import { styleReply } from '../lib/more'
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useStore } from '../lib/store'
@@ -8,7 +9,7 @@ import { Receipt } from '../components/Receipt'
 import { KaiFace, kaiLevel, KAI_LEVELS, OutfitPreview, type Mood } from '../components/Kai'
 import { achievements, OUTFITS } from '../lib/wellbeing'
 import { season } from '../lib/life'
-import { ELEVEN_VOICES, elevenKey, setElevenKey, speak, stopSpeaking } from '../lib/speech'
+import { ELEVEN_VOICES, elevenKey, setElevenKey, speak, stopSpeaking, whenSilent } from '../lib/speech'
 import { habitsOfTime, lateForecast, pushAccuracy } from '../lib/kaiplus'
 import { brainAccuracy, routineHints, INTENTS, kai, norm, runIntent, type KaiReply } from '../lib/kai'
 
@@ -28,6 +29,32 @@ export default function Assistant() {
   const [rc, setRc] = useState(false)
   const [checked, setChecked] = useState<Record<string, boolean>>({})
   const end = useRef<HTMLDivElement>(null)
+  // conversa contínua por voz: ouve → responde falando → volta a ouvir, sem tocar em nada
+  const [conv, setConv] = useState(false), [ouvindo, setOuvindo] = useState('')
+  const convRef = useRef(false), stopEar = useRef<(() => void) | undefined>()
+  const escutar = async () => {
+    if (!convRef.current) return
+    const { listen, voiceError } = await import('../lib/voice')
+    let txt = '', timer: ReturnType<typeof setTimeout> | undefined
+    setOuvindo('…')
+    stopEar.current = listen((fin, inter) => {
+      if (fin) txt += fin + ' '
+      setOuvindo((txt + inter).trim() || '…')
+      clearTimeout(timer)
+      // 1,4 s de silêncio = terminou de falar
+      timer = setTimeout(() => { const f = txt.trim(); if (!f) return; stopEar.current?.(); stopEar.current = undefined; setOuvindo('')
+        if (/^(tchau|parar?|para de ouvir|encerrar|chega)\b/i.test(f)) { pararConversa(); speak('Até já! 💛', voz === 'off' ? 'navegador' : voz, data.settings.kaiVozId); return }
+        ask(f) }, 1400)
+    }, err => { if (err && convRef.current) { const m = voiceError(err); if (m) toast(m); pararConversa() } })
+  }
+  const pararConversa = () => { convRef.current = false; setConv(false); setOuvindo(''); stopEar.current?.(); stopEar.current = undefined; stopSpeaking() }
+  const comecarConversa = () => { convRef.current = true; setConv(true); play('pop'); speak('Tô ouvindo! Pode falar.', voz === 'off' ? 'navegador' : voz, data.settings.kaiVozId).then(() => whenSilent()).then(escutar) }
+  useEffect(() => () => { convRef.current = false; stopEar.current?.() }, [])
+  useEffect(() => {
+    const last = msgs[msgs.length - 1]
+    if (!conv || typing || last?.role !== 'assistant' || stopEar.current) return
+    whenSilent().then(() => { if (convRef.current && !stopEar.current) escutar() })
+  }, [msgs, typing, conv]) // eslint-disable-line react-hooks/exhaustive-deps
   const lastMiss = useRef<string | null>(null) // última frase que ela não entendeu
   const taught = data.settings.kai ?? []
   /** frases que ela aprendeu sozinha (você aprovou a resposta) — pesam menos que as ensinadas */
@@ -63,7 +90,7 @@ export default function Assistant() {
     if (r.foco) { const t = data.tasks.filter(x => x.status !== 'done').sort((a, b) => ({ alta: 0, media: 1, baixa: 2 }[a.priority] - { alta: 0, media: 1, baixa: 2 }[b.priority]) || (a.due ?? '9').localeCompare(b.due ?? '9'))[0]; if (t) setTimeout(() => startTimer(t.id, 'pomodoro'), 500) }
     if (r.intent === 'reuniao') setTimeout(() => window.dispatchEvent(new CustomEvent('kairotec:meeting', { detail: { title: r.reuniao } })), 600)
     setTyping(true); setMood('think')
-    setTimeout(() => { setTyping(false); setMood(r.naoEntendi ? 'wow' : 'happy'); push({ role: 'assistant', content: r.texto, acoes: r.acoes, sugestoes: r.sugestoes, pergunta, intent: r.intent, ml: r.ml }); if (voz !== 'off') speak(r.texto, voz, data.settings.kaiVozId) }, 320)
+    setTimeout(() => { setTyping(false); setMood(r.naoEntendi ? 'wow' : 'happy'); push({ role: 'assistant', content: styleReply(r.texto, data.settings.kaiEstilo), acoes: r.acoes, sugestoes: r.sugestoes, pergunta, intent: r.intent, ml: r.ml }); if (voz !== 'off' || convRef.current) speak(styleReply(r.texto, data.settings.kaiEstilo), voz === 'off' ? 'navegador' : voz, data.settings.kaiVozId) }, 320)
   }
 
   const ask = (pedido: string) => {
@@ -146,9 +173,11 @@ export default function Assistant() {
           {typing && <div className="ai-msg assistant"><span className="ai-av"><KaiFace size={28} mood="think" level={xp} /></span><div className="ai-bubble ai-typing"><i /><i /><i /></div></div>}
           <div ref={end} />
         </div>
+        {conv && <div className="conv-bar"><span className="conv-dot" />{ouvindo ? <span>{ouvindo === '…' ? 'Ouvindo… fale com a Kai' : ouvindo}</span> : <span className="muted">Kai falando…</span>}<button className="btn sm ghost" onClick={pararConversa}>Parar</button></div>}
         <form className="ai-input" onSubmit={e => { e.preventDefault(); ask(input) }}>
           <input className="input" placeholder="Ex.: cria tarefa revisar OTIF sexta" value={input} onChange={e => setInput(e.target.value)} />
           <Btn variant="primary" disabled={!input.trim()}>Enviar</Btn>
+          <button type="button" className={`btn conv-btn ${conv ? 'on' : ''}`} title={conv ? 'Parar conversa' : 'Conversar por voz (sem tocar em nada)'} onClick={() => conv ? pararConversa() : comecarConversa()}>{conv ? '⏹' : '🎙️'}</button>
         </form>
       </div>
 
@@ -170,6 +199,10 @@ export default function Assistant() {
           {fc.risco.length ? <div className="kai-hints">{fc.risco.map(x => <div key={x.t.id} className="kai-hint"><span><b>{x.t.title}</b> · prazo {new Date(x.t.due + 'T12:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} — no seu ritmo faltam ~{x.falta}h. Que tal adiar algo ou pedir ajuda?</span></div>)}</div>
             : <div className="muted" style={{ fontSize: 13 }}>Tudo cabe no seu ritmo atual 🌿 {fc.amostra < 3 ? '(Ela aprende o seu ritmo conforme você conclui tarefas.)' : ''}</div>}
           {!!horarios.length && <div className="muted" style={{ fontSize: 12.5, marginTop: 10 }}>⏰ Seus horários de costume: {horarios.map(h => `${h.palavra} às ${h.hora}`).join(' · ')}. Quando você marcar sem hora, ela usa esses.</div>}
+        </Card>
+        <Card title="💬 Jeito de responder" sub={{ curto: 'curtinho', normal: 'normal', detalhado: 'detalhado' }[data.settings.kaiEstilo ?? 'normal']}>
+          <div className="row wrap" style={{ gap: 6 }}>{([['curto', '⚡ Curtinho'], ['normal', 'Normal'], ['detalhado', '📖 Detalhado']] as const).map(([k, l]) =>
+            <button key={k} className={`chip ${(data.settings.kaiEstilo ?? 'normal') === k ? 'on' : ''}`} onClick={() => setSettings({ kaiEstilo: k })}>{l}</button>)}</div>
         </Card>
         <Card title="🔊 Voz da Kai" sub={voz === 'off' ? 'desligada' : voz === 'elevenlabs' ? 'ElevenLabs' : 'voz do aparelho'}>
           <div className="row wrap" style={{ gap: 6 }}>{([['off', 'Muda'], ['navegador', 'Voz do aparelho (grátis)'], ['elevenlabs', 'ElevenLabs']] as const).map(([k, l]) =>

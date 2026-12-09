@@ -63,7 +63,7 @@ export default function Wellbeing() {
   return <Page>
     <div className="head"><div><h1>Bem-estar</h1><p>Humor, hábitos, metas e gastos. A Kai cruza tudo com a sua produtividade.</p></div></div>
     <div className="wb">
-      <Card title="Como você está hoje?" sub={`${WD[new Date().getDay()]}, ${fmt(t)}`}>
+      <Card title={<span className="row" style={{ gap: 8 }}>Como você está hoje? <button className="btn sm ghost" onClick={() => window.dispatchEvent(new Event('kairotec:noite'))}>🌙 Rotina da noite</button></span>} sub={`${WD[new Date().getDay()]}, ${fmt(t)}`}>
         <div className="wb-moods">{MOODS.map(m => <motion.button key={m.v} className={`wb-mood ${hoje?.mood === m.v ? 'on' : ''}`} whileTap={{ scale: .85 }} whileHover={{ y: -3 }} onClick={() => setMood(m.v)}>
           <span>{m.e}</span><small>{m.l}</small></motion.button>)}</div>
         <AnimatePresence>{hoje && <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} style={{ overflow: 'hidden' }}>

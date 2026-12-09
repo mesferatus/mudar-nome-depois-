@@ -1,4 +1,4 @@
-import type { Priority, Project } from './types'
+import type { Repeat, Priority, Project } from './types'
 import { addDays, iso, pad, plusHour } from './date'
 
 /*
@@ -17,7 +17,7 @@ export interface Parsed {
   projectId?: string
   priority?: Priority
   estimate?: number
-  repeat?: 'diaria' | 'semanal' | 'mensal'
+  repeat?: Repeat
   tags: string[]
 }
 
@@ -37,6 +37,20 @@ export function parseQuick(input: string, projects: Project[], now = new Date())
   take(/^\s*(tarefa|task)\s*:\s*/i, () => { out.kind = 'task' })
 
   // recorrência: "todo dia", "toda segunda", "semanal", "mensal"
+  // "toda 1ª segunda do mês", "toda última sexta do mês" → mesma posição no mês; data = próxima ocorrência
+  take(/\s(?:tod[ao]|a)\s+(1|2|3|4|primeir|segund|terceir|quart|[uú]ltim)[aªo]?\s+(domingo|segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado)(?:-feira)?\s+(?:do|de cada)\s+m[eê]s(?=\s)/i, m => {
+    const k = norm(m[1]), n = /^(1|primeir)/.test(k) ? 1 : /^(2|segund)/.test(k) ? 2 : /^(3|terceir)/.test(k) ? 3 : /^(4|quart)/.test(k) ? 4 : 5
+    const wd = WEEK[norm(m[2]).replace('-feira', '')]
+    out.repeat = 'mensal_semana'
+    for (let add = 0; add < 3; add++) {
+      const y = now.getFullYear(), mo = now.getMonth() + add
+      let d: Date
+      if (n === 5) { d = new Date(y, mo + 1, 0); while (d.getDay() !== wd) d.setDate(d.getDate() - 1) }
+      else { d = new Date(y, mo, 1); while (d.getDay() !== wd) d.setDate(d.getDate() + 1); d.setDate(d.getDate() + (n - 1) * 7) }
+      if (d >= new Date(now.getFullYear(), now.getMonth(), now.getDate())) { out.date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; break }
+    }
+  })
+  take(/\s(a cada (15|quinze) dias|quinzenal(mente)?|de 15 em 15 dias)(?=\s)/i, () => { out.repeat = 'quinzenal' })
   take(/\s(todo dia|todos os dias|diariamente)(?=\s)/i, () => { out.repeat = 'diaria' })
   take(/\s(toda semana|semanalmente)(?=\s)/i, () => { out.repeat = 'semanal' })
   take(/\s(todo m[eê]s|mensalmente)(?=\s)/i, () => { out.repeat = 'mensal' })

@@ -65,3 +65,15 @@ export async function speak(text: string, mode: 'off' | 'navegador' | 'elevenlab
   }
   return browserSpeak(t) ? 'ok' : 'off'
 }
+
+/** Espera a Kai terminar de falar (para a conversa contínua voltar a ouvir). */
+export async function whenSilent(maxMs = 30000): Promise<void> {
+  const t0 = Date.now()
+  await new Promise(r => setTimeout(r, 250))
+  while (Date.now() - t0 < maxMs) {
+    const a = audio && !audio.paused && !audio.ended
+    const s = typeof speechSynthesis !== 'undefined' && (speechSynthesis.speaking || speechSynthesis.pending)
+    if (!a && !s) return
+    await new Promise(r => setTimeout(r, 200))
+  }
+}

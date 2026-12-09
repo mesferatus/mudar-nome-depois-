@@ -1,8 +1,14 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 /** Marca ids como apagados (a sincronização não os traz de volta). */
+/** guarda o item apagado por 30 dias (lixeira de tarefas e eventos) */
+const bin = (d: Data, kind: 'task' | 'event', item?: Task | CalEvent) => {
+  const lim = new Date(Date.now() - 30 * 864e5).toISOString()
+  return [...(item ? [{ kind, item, at: new Date().toISOString() }] : []), ...(d.lixeira ?? []).filter(x => x.at > lim)].slice(0, 300)
+}
 const tomb = (d: Data, ...ids: string[]) => [...ids.map(id => ({ id, at: new Date().toISOString() })), ...(d.apagados ?? [])].slice(0, 2000)
 import type { Data, Task, CalEvent, Note, Project, Settings } from './types'
 import { iso, addDays, parse } from './date'
+import { nextDate } from './recur'
 import { syncAll, loadHandles, type SyncState } from './sync'
 import { pullSync, pushSync, syncConnected } from './cloudsync'
 import { DOODLES } from './art'
@@ -78,6 +84,7 @@ type Ctx = {
   upsertNote: (n: Partial<Note> & { id?: string }) => Note
   removeNote: (id: string) => void
   restoreNote: (id: string) => void
+  restoreBin: (id: string) => void
   purgeNote: (id: string) => void
   upsertProject: (p: Partial<Project> & { id?: string }) => Project
   removeProject: (id: string) => void
@@ -184,22 +191,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const res = { tags: [], status: 'todo', priority: 'media', title: 'Nova tarefa', createdAt: new Date().toISOString(), ...prev, ...t, id: t.id ?? uid() } as Task
       if (res.status === 'done' && !res.doneAt) res.doneAt = iso(new Date())
       if (res.status !== 'done') res.doneAt = undefined
+      // a Kai percebe o que você costuma adiar
+      if (prev?.due && t.due && t.due > prev.due && res.status !== 'done') res.adiamentos = (prev.adiamentos ?? 0) + 1
       // tarefa recorrente: ao concluir, nasce a próxima
       let next: Task | undefined
       if (res.repeat && res.status === 'done' && prev?.status !== 'done') {
         const base = parse(res.due ?? iso(new Date()))
-        const nd = res.repeat === 'diaria' ? addDays(base, 1) : res.repeat === 'semanal' ? addDays(base, 7) : new Date(base.getFullYear(), base.getMonth() + 1, base.getDate())
+        const nd = nextDate(base, res.repeat)
         next = { ...res, id: uid(), status: 'todo', doneAt: undefined, due: iso(nd), start: iso(nd), createdAt: new Date().toISOString(), checklist: res.checklist?.map(c => ({ ...c, done: false })) }
       }
       mut(d => ({ ...d, tasks: next ? [...upsert(d.tasks, res), next] : upsert(d.tasks, res) }))
       return res
     },
-    removeTask: (id) => { const t = ref.current.tasks.find(x => x.id === id); keep(); mut(d => ({ ...d, tasks: d.tasks.filter(x => x.id !== id), apagados: tomb(d, id) })); undoable(`"${t?.title ?? 'Tarefa'}" excluída`) },
+    removeTask: (id) => { const t = ref.current.tasks.find(x => x.id === id); keep(); mut(d => ({ ...d, tasks: d.tasks.filter(x => x.id !== id), apagados: tomb(d, id), lixeira: bin(d, 'task', t) })); undoable(`"${t?.title ?? 'Tarefa'}" foi para a lixeira`) },
     upsertEvent: (e) => {
       const res = { title: 'Novo evento', date: iso(new Date()), start: '09:00', end: '10:00', ...ref.current.events.find(x => x.id === e.id), ...e, id: e.id ?? uid() } as CalEvent
       mut(d => ({ ...d, events: upsert(d.events, res) })); return res
     },
-    removeEvent: (id) => { keep(); mut(d => ({ ...d, events: d.events.filter(x => x.id !== id), apagados: tomb(d, id) })); undoable('Evento excluído') },
+    removeEvent: (id) => { const e = ref.current.events.find(x => x.id === id); keep(); mut(d => ({ ...d, events: d.events.filter(x => x.id !== id), apagados: tomb(d, id), lixeira: bin(d, 'event', e) })); undoable('Evento foi para a lixeira') },
     upsertNote: (n) => {
       const prev = ref.current.notes.find(x => x.id === n.id)
       const res = { title: 'Sem título', body: '', folder: 'Geral', tags: [], ...prev, ...n, id: n.id ?? uid(), updatedAt: new Date().toISOString() } as Note
@@ -216,6 +225,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       while (grew) { grew = false; for (const x of ref.current.notes) if (x.parentId && all.has(x.parentId) && !all.has(x.id)) { all.add(x.id); grew = true } }
       keep(); mut(d => ({ ...d, notes: d.notes.map(x => all.has(x.id) ? { ...x, trashed: true } : x) }))
       undoable(`"${n?.title || 'Página'}" foi para a lixeira`)
+    },
+    restoreBin: (id) => {
+      const it = ref.current.lixeira?.find(x => x.item.id === id); if (!it) return
+      mut(d => ({ ...d, lixeira: (d.lixeira ?? []).filter(x => x.item.id !== id), apagados: (d.apagados ?? []).filter(x => x.id !== id),
+        ...(it.kind === 'task' ? { tasks: upsert(d.tasks, it.item as Task) } : { events: upsert(d.events, it.item as CalEvent) }) }))
     },
     restoreNote: (id) => {
       const n = ref.current.notes.find(x => x.id === id)

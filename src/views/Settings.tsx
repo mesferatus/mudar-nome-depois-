@@ -195,6 +195,7 @@ export default function Settings() {
         </Sec>
         <Sec id="dados" {...p} icon="💾" title="Dados" sub="exportar, backup, começar do zero">
           <Backups />
+          <Lixeira />
           <div className="row wrap">
           <Btn onClick={async () => download(await buildWorkbook(data), 'Kairotec-Planner.xlsx')}><Icon n="sheet" /> Baixar .xlsx</Btn>
           <Btn onClick={() => window.dispatchEvent(new Event('kairotec:import'))}>📥 Importar planilha</Btn>
@@ -207,4 +208,16 @@ export default function Settings() {
       </motion.div>
     </div>
   </Page>
+}
+
+function Lixeira() {
+  const { data, restoreBin } = useStore()
+  const l = data.lixeira ?? []
+  if (!l.length) return null
+  return <details className="adv"><summary>🗑 Lixeira ({l.length}) · 30 dias</summary>
+    {l.slice(0, 50).map(x => { const it = x.item as { id: string; title: string }
+      return <div key={it.id + x.at} className="row" style={{ justifyContent: 'space-between', padding: '4px 0' }}>
+        <span>{x.kind === 'task' ? '✅' : '📅'} {it.title}</span>
+        <Btn onClick={() => restoreBin(it.id)}>Restaurar</Btn></div> })}
+  </details>
 }

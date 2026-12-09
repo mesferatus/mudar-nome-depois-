@@ -1,7 +1,8 @@
 import { eventsOn } from '../lib/recur'
 import { useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
-import { useStore } from '../lib/store'
+import { useStore, uid } from '../lib/store'
+import { dependencyIssues, procrastinated, splitSteps } from '../lib/more'
 import { metrics } from '../lib/metrics'
 import { Card, Page, Icon, Empty, CountUp, plural } from '../components/ui'
 import { Donut, Area, Burndown } from '../components/charts'
@@ -13,12 +14,13 @@ import { STATUS_LABEL } from '../lib/types'
 const hello = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite' }
 
 export default function Dashboard() {
-  const { data } = useStore(); const { editTask, editEvent, quick } = useEditors()
+  const { data, upsertTask, toast } = useStore(); const { editTask, editEvent, quick } = useEditors()
   const m = useMemo(() => metrics(data), [data])
   const t = today()
   const nowHM = `${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`
   const proj = (id?: string) => data.projects.find(p => p.id === id)
   const [sel, setSel] = useState(t)
+  const dep = useMemo(() => dependencyIssues(data), [data]), adiadas = useMemo(() => procrastinated(data), [data])
   const [rc, setRc] = useState(false)
   const week = useMemo(() => { const d = new Date(); const back = (d.getDay() - data.settings.weekStart + 7) % 7; return Array.from({ length: 7 }, (_, i) => addDays(d, i - back)) }, [data.settings.weekStart])
   const selEvents = eventsOn(data.events, sel).sort((a, b) => a.start.localeCompare(b.start))
@@ -108,7 +110,12 @@ export default function Dashboard() {
       </Card>
       <Card title="Atenção" sub="atrasadas e em risco" delay={.26}>
         <div className="scroll" style={{ height: '100%' }}>
-          {[...m.overdueList, ...m.atRisk].length === 0 && <Empty icon="check" text="Tudo dentro do prazo" />}
+          {[...m.overdueList, ...m.atRisk].length === 0 && !dep.riscos.length && !adiadas.length && <Empty icon="check" text="Tudo dentro do prazo" />}
+          {dep.riscos.slice(0, 3).map(({ t: x, por }) => <div key={'d' + x.id} className="list-row" style={{ cursor: 'pointer' }} onClick={() => editTask(x)}>
+            <span className="chip" style={{ color: 'var(--warn)' }}>⛓ espera</span><span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.title} <span className="muted">← {por.title}{por.due && por.due < t ? ' (atrasada)' : ''}</span></span></div>)}
+          {adiadas.slice(0, 2).map(x => <div key={'a' + x.id} className="list-row">
+            <span className="chip" style={{ color: 'var(--info)' }}>↻ {x.adiamentos}× adiada</span><span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.title}</span>
+            <button className="btn sm ghost" title="A Kai quebra em passos pequenos" onClick={() => { upsertTask({ id: x.id, checklist: splitSteps(x.title).map(text => ({ id: uid(), text, done: false })), adiamentos: 0 }); toast('🧩 Quebrei em passos menores — comece pelo primeiro!') }}>🧩 Quebrar</button></div>)}
           {[...m.overdueList.map(x => ({ x, k: 'late' })), ...m.atRisk.map(x => ({ x, k: 'risk' }))].map(({ x, k }) =>
             <div key={x.id} className="list-row" style={{ cursor: 'pointer' }} onClick={() => editTask(x)}>
               <span className="chip" style={{ color: k === 'late' ? 'var(--bad)' : 'var(--warn)' }}>{k === 'late' ? `${daysBetween(x.due!, t)}d atraso` : 'risco'}</span>

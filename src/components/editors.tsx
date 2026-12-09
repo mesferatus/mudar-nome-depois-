@@ -1,13 +1,13 @@
 import { shareList } from '../lib/life'
 import { canShareLive, createShared, shareUrl, stopShared } from '../lib/sharelist'
 const WEB = (import.meta.env.VITE_WEB_URL as string | undefined) ?? `${location.origin}${import.meta.env.BASE_URL}`
-import { hoursOf } from '../lib/recur'
+import { hoursOf, repeatText } from '../lib/recur'
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import { useStore, uid } from '../lib/store'
 import type { Task, CalEvent } from '../lib/types'
 import { STATUS_LABEL, PRIORITY_LABEL, REPEAT_LABEL, type Repeat } from '../lib/types'
 import { Btn, Icon, Modal } from './ui'
-import { today } from '../lib/date'
+import { today, parse } from '../lib/date'
 import { QuickAdd } from './QuickAdd'
 import type { Kind } from '../lib/parse'
 
@@ -60,8 +60,15 @@ function TaskModal({ t, close }: { t: Partial<Task> | null; close: () => void })
     </div>
     <div className="field"><label>Tags (separe por vírgula)</label><input className="input" value={(f.tags ?? []).join(', ')} onChange={e => s({ tags: e.target.value.split(',').map(x => x.trim()).filter(Boolean) })} /></div>
     <div className="field"><label>Repetir</label>
-      <div className="row wrap" style={{ gap: 6 }}>{([undefined, 'diaria', 'semanal', 'mensal'] as (Repeat | undefined)[]).map(r =>
-        <button key={r ?? 'none'} type="button" className={`chip ${f.repeat === r ? 'on' : ''}`} onClick={() => s({ repeat: r })}>{r ? REPEAT_LABEL[r] : 'Não repete'}</button>)}</div></div>
+      <div className="row wrap" style={{ gap: 6 }}>{([undefined, 'diaria', 'semanal', 'quinzenal', 'mensal', 'mensal_semana'] as (Repeat | undefined)[]).map(r =>
+        <button key={r ?? 'none'} type="button" className={`chip ${f.repeat === r ? 'on' : ''}`} onClick={() => s({ repeat: r })}>{r ? (r === 'mensal_semana' && f.due ? repeatText(r, parse(f.due)) : REPEAT_LABEL[r]) : 'Não repete'}</button>)}</div></div>
+    <div className="field"><label>Só começa depois de</label>
+      <select className="input" value="" onChange={e => { if (e.target.value) s({ dependeDe: [...(f.dependeDe ?? []), e.target.value] }) }}>
+        <option value="">+ adicionar tarefa que precisa terminar antes…</option>
+        {data.tasks.filter(x => x.id !== f.id && x.status !== 'done' && !(f.dependeDe ?? []).includes(x.id)).slice(0, 80).map(x => <option key={x.id} value={x.id}>{x.title}</option>)}
+      </select>
+      {!!f.dependeDe?.length && <div className="row wrap" style={{ gap: 6, marginTop: 6 }}>{f.dependeDe.map(id => { const x = data.tasks.find(t => t.id === id); return x && <span key={id} className="chip">{x.status === 'done' ? '✓' : '⏳'} {x.title} <button type="button" className="btn ghost icon sm" onClick={() => s({ dependeDe: f.dependeDe!.filter(y => y !== id) })}>✕</button></span> })}</div>}
+    </div>
     <div className="field"><label className="row" style={{ justifyContent: 'space-between' }}><span>Checklist {f.checklist?.length ? `· ${f.checklist.filter(c => c.done).length}/${f.checklist.length}` : ''}</span>
       {!!f.checklist?.length && <span className="row" style={{ gap: 4 }}>
         <button type="button" className="btn ghost sm" onClick={async () => { const r = await shareList(f.title || 'Lista', f.checklist!); if (r === 'copied') toast('Lista copiada — cole no WhatsApp/Teams 📋') }}>📤 Texto</button>
@@ -108,8 +115,8 @@ function EventModal({ e, close }: { e: Partial<CalEvent> | null; close: () => vo
       <div className="field"><label>Local / link</label><input className="input" value={f.location ?? ''} onChange={x => s({ location: x.target.value })} /></div>
     </div>
     <div className="field"><label>Repetir</label>
-      <div className="row wrap" style={{ gap: 6 }}>{([undefined, 'diaria', 'semanal', 'mensal'] as (Repeat | undefined)[]).map(r =>
-        <button key={r ?? 'none'} type="button" className={`chip ${f.repeat === r ? 'on' : ''}`} onClick={() => s({ repeat: r })}>{r ? (r === 'diaria' ? 'Dias úteis' : REPEAT_LABEL[r]) : 'Não repete'}</button>)}
+      <div className="row wrap" style={{ gap: 6 }}>{([undefined, 'diaria', 'semanal', 'quinzenal', 'mensal', 'mensal_semana'] as (Repeat | undefined)[]).map(r =>
+        <button key={r ?? 'none'} type="button" className={`chip ${f.repeat === r ? 'on' : ''}`} onClick={() => s({ repeat: r })}>{r ? (r === 'diaria' ? 'Dias úteis' : r === 'mensal_semana' && f.date ? repeatText(r, parse(f.date)) : REPEAT_LABEL[r]) : 'Não repete'}</button>)}
         {f.repeat && <label className="row" style={{ gap: 6, fontSize: 13, color: 'var(--muted)' }}>até <input type="date" className="input" style={{ height: 34, width: 150 }} value={f.until ?? ''} onChange={x => s({ until: x.target.value || undefined })} /></label>}
       </div></div>
   </Modal>
