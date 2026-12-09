@@ -6,6 +6,7 @@ import { metrics } from '../lib/metrics'
 import { addDays, fmt, iso, WD } from '../lib/date'
 import { KaiFace, kaiLevel } from './Kai'
 import { Btn, Icon } from './ui'
+import { play } from '../lib/sound'
 
 /*
  * Recibo do dia: uma impressorinha que "imprime" o seu resumo diário, linha por linha,
@@ -89,7 +90,7 @@ export function Receipt({ open, close }: { open: boolean; close: () => void }) {
   useEffect(() => { if (!open) { setShown(0); setPrinting(false) } }, [open])
   useEffect(() => {
     if (!printing || shown >= lines.length) { if (printing && shown >= lines.length) setPrinting(false); return }
-    const t = setTimeout(() => { setShown(s => s + 1); if (shown % 3 === 0) navigator.vibrate?.(4) }, lines[shown]?.k === 'sep' ? 90 : lines[shown]?.k === 'sub' ? 110 : 170)
+    const t = setTimeout(() => { setShown(s => s + 1); play(shown + 1 >= lines.length ? 'ding' : 'tick'); if (shown % 3 === 0) navigator.vibrate?.(4) }, lines[shown]?.k === 'sep' ? 90 : lines[shown]?.k === 'sub' ? 110 : 170)
     return () => clearTimeout(t)
   }, [printing, shown, lines])
   const start = () => { setShown(0); setPrinting(true) }

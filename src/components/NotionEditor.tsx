@@ -5,6 +5,7 @@ import * as locales from '@blocknote/core/locales'
 import { createReactBlockSpec, getDefaultReactSlashMenuItems, SuggestionMenuController, useCreateBlockNote } from '@blocknote/react'
 import { BlockNoteView } from '@blocknote/mantine'
 import { getMultiColumnSlashMenuItems, locales as colLocales, multiColumnDropCursor, withMultiColumn } from '@blocknote/xl-multi-column'
+import { KaiFace } from './Kai'
 import { bnToMd, mdToBn, PAGE_HREF, type BnBlock } from '../lib/bn'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -32,7 +33,18 @@ const DatabaseBlock = createReactBlockSpec(
 )
 
 const base = BlockNoteSchema.create()
-const schema = withMultiColumn(BlockNoteSchema.create({ blockSpecs: { ...base.blockSpecs, callout: Callout(), pageLink: PageLink(), database: DatabaseBlock() } }))
+// Adesivos fofos (como num caderno de papel) — clique para trocar, arraste pela alça como qualquer bloco
+const STICKERS = ['kai', '🌸', '⭐', '💖', '🍓', '☕', '🎀', '🌙', '✨', '🐱', '🍀', '🔥', '✅', '📌', '🧠', '🎉']
+const Sticker = createReactBlockSpec(
+  { type: 'sticker', propSchema: { s: { default: 'kai' }, tilt: { default: -6 } }, content: 'none' },
+  { render: ({ block, editor }) => <div className="bn-sticker" contentEditable={false}>
+    <button style={{ transform: `rotate(${block.props.tilt}deg)` }} title="Clique para trocar o adesivo"
+      onClick={() => editor.updateBlock(block, { props: { s: STICKERS[(STICKERS.indexOf(block.props.s) + 1) % STICKERS.length], tilt: Math.round(Math.random() * 16 - 8) } } as any)}>
+      {block.props.s === 'kai' ? <KaiFace size={72} mood="happy" /> : <span>{block.props.s}</span>}</button>
+  </div> },
+)
+
+const schema = withMultiColumn(BlockNoteSchema.create({ blockSpecs: { ...base.blockSpecs, callout: Callout(), pageLink: PageLink(), database: DatabaseBlock(), sticker: Sticker() } }))
 
 const dark = () => getComputedStyle(document.documentElement).colorScheme.includes('dark')
 const readFile = (f: File) => new Promise<string>((ok, bad) => {
@@ -71,6 +83,8 @@ export function NotionEditor({ doc, body, onChange, onLink, renderDb, onCreate, 
         onItemClick: () => { const id = onCreate('page'); insert({ type: 'pageLink', props: { pageId: id, title: page(id)?.title ?? 'Nova página' } }) } },
       { title: 'Banco de dados', subtext: 'Tabela, quadro e galeria aqui na página', aliases: ['banco', 'database', 'tabela', 'db'], group: 'Kairotec', icon: <span>🗂️</span>,
         onItemClick: () => insert({ type: 'database', props: { dbId: onCreate('dbview') } }) },
+      { title: 'Adesivo', subtext: 'Adesivo fofo (clique para trocar)', aliases: ['adesivo', 'sticker', 'emoji', 'kai'], group: 'Kairotec', icon: <span>🎀</span>,
+        onItemClick: () => insert({ type: 'sticker', props: { s: 'kai', tilt: -6 } }) },
       { title: 'Destaque', subtext: 'Caixa com ícone (callout)', aliases: ['callout', 'destaque', 'aviso'], group: 'Kairotec', icon: <span>💡</span>,
         onItemClick: () => insert({ type: 'callout', props: { icon: '💡' }, content: [] as any }) },
       ...([['resumir', 'Kai: resumir a página', 'Resumo com as frases principais', '📝', ['resumo', 'resumir', 'kai']], ['extrair', 'Kai: extrair tarefas', 'Acha tarefas e compromissos no texto', '✅', ['tarefas', 'extrair', 'kai']],

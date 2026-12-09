@@ -71,3 +71,18 @@ describe('cérebro de ML da Kai', () => {
     expect(detect('mostra os pepinos', taught).intent?.id).toBe('atrasadas')
   })
 })
+
+describe('Kai percebe rotinas', () => {
+  it('sugere tarefa recorrente quando o mesmo pedido aparece no mesmo dia da semana', async () => {
+    const { routineHints } = await import('../lib/kai')
+    const base = { status: 'done', priority: 'media', tags: [], createdAt: '' } as const
+    const dd = { ...d, tasks: [
+      { ...base, id: 'r1', title: 'Relatório semanal 16/11', doneAt: '2026-11-16' },
+      { ...base, id: 'r2', title: 'Relatório semanal 23/11', doneAt: '2026-11-23' },
+      { ...base, id: 'r3', title: 'Comprar café', doneAt: '2026-11-20' },
+    ] } as unknown as typeof d
+    const h = routineHints(dd)
+    expect(h).toHaveLength(1); expect(h[0]).toMatchObject({ weekday: 1, count: 2, title: 'Relatório semanal' })
+    expect(routineHints(dd, [h[0].key])).toHaveLength(0)
+  })
+})

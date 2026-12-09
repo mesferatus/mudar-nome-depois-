@@ -5,6 +5,7 @@ import { parseQuick, type Kind } from '../lib/parse'
 import { addDays, iso, fmt, WD, parse as parseDate, plusHour } from '../lib/date'
 import type { Priority } from '../lib/types'
 import { Btn, Icon, Seg, spring } from './ui'
+import { play } from '../lib/sound'
 
 const KINDS: { v: Kind; l: string }[] = [{ v: 'task', l: 'Tarefa' }, { v: 'event', l: 'Evento' }, { v: 'note', l: 'Nota' }]
 const nextWd = (wd: number) => { const b = new Date(); let d = (wd - b.getDay() + 7) % 7; if (d === 0) d = 7; return iso(addDays(b, d)) }
@@ -49,7 +50,7 @@ export function QuickAdd({ n = 0, open, preset, close, more }: {
     if (!p.title) { ref.current?.focus(); return }
     const f = fields()
     if (k === 'task') upsertTask(f); else if (k === 'event') upsertEvent(f); else upsertNote(f)
-    toast(k === 'task' ? 'Tarefa criada ✓' : k === 'event' ? 'Evento criado ✓' : 'Nota criada ✓')
+    play('send'); toast(k === 'task' ? 'Tarefa criada ✓' : k === 'event' ? 'Evento criado ✓' : 'Nota criada ✓')
     close()
   }
 
