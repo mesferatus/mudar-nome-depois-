@@ -93,7 +93,7 @@ export default function Assistant() {
   const vote = (mi: number, bom: boolean) => {
     const m = msgs[mi]; if (!m.pergunta || !m.intent) return
     const f = norm(m.pergunta)
-    if (bom) setSettings({ kaiAuto: [{ frase: f, intent: m.intent }, ...auto.filter(a => a.frase !== f)].slice(0, 2000), kaiStats: { ...stats, ok: stats.ok + 1 } })
+    if (bom) setSettings({ kaiAuto: [{ frase: f, intent: m.intent }, ...auto.filter(a => a.frase !== f)].slice(0, 5000), kaiStats: { ...stats, ok: stats.ok + 1 } })
     else {
       setSettings({ kaiAuto: auto.filter(a => a.frase !== f), kai: taught.filter(t => t.frase !== f), kaiStats: { ...stats, erro: stats.erro + 1 } })
       const ranked = INTENTS.filter(i => i.id !== m.intent && !['oi', 'valeu'].includes(i.id)).slice(0, 40)
@@ -110,7 +110,7 @@ export default function Assistant() {
     if (!chosen.length) return
     // aprendizado sozinha: você aprovou → essa frase vira exemplo de treino dessa intenção
     const learned = m.pergunta && m.intent && !taught.some(t => t.frase === norm(m.pergunta!)) ? [{ frase: norm(m.pergunta), intent: m.intent }, ...auto.filter(a => a.frase !== norm(m.pergunta!))]
-      .map(a => ({ ...a, frase: a.frase.slice(0, 140) })).slice(0, 2000) : auto
+      .map(a => ({ ...a, frase: a.frase.slice(0, 140) })).slice(0, 5000) : auto
     replaceAll({ ...applyActions(data, chosen), settings: { ...data.settings, kaiXp: xp + 3, kaiAuto: learned, kaiStats: { ...stats, ok: stats.ok + 1 } } })
     if (chosen.some(a => a.tipo === 'lembrete') && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {})
     if (kaiLevel(xp + 3).n > lv.n) toast(`🎉 A Kai subiu para o nível ${lv.n + 1}!`)

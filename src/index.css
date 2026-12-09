@@ -1424,3 +1424,26 @@ body {
 .lv h1 { margin: 0; font-size: 20px; } .lv ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .lv li label { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--card-2); font-size: 15px; cursor: pointer; }
 .lv li.done span { text-decoration: line-through; opacity: .55; } .lv a { color: var(--accent); }
+
+/* banco de dados: filtros, cálculos, novos tipos */
+.db-filters { display: grid; gap: 8px; padding: 10px 12px; margin: 0 0 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card-2); overflow: hidden; }
+.db-f { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.db-f .input, .db-filters select.input { height: 32px; width: auto; min-width: 110px; font-size: 13px; padding: 0 8px; }
+.db-calc { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.db-calc select { background: transparent; border: 0; color: var(--muted); font: inherit; cursor: pointer; max-width: 90px; }
+.db-calc b { color: var(--text); margin-left: 4px; }
+.db-url { display: flex; align-items: center; gap: 4px; }
+.db-url a { text-decoration: none; color: var(--accent); }
+.db-prog { display: flex; align-items: center; gap: 6px; min-width: 120px; }
+.db-prog-b { flex: 1; height: 6px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.db-prog-b i { display: block; height: 100%; background: var(--accent); transition: width .3s; }
+.db-prog .db-in { width: 46px; }
+.db-auto { font-size: 13px; }
+.db-sel .pill-o + .pill-o { margin-left: 4px; }
+@media (max-width: 720px) { .db-f > select, .db-f > input { flex: 1 1 40%; } }
+.lock-bar { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); padding: 8px 12px; margin: 0 0 10px; border-radius: 10px; background: var(--card-2); }
+.lock-bar button { margin-left: auto; background: none; border: 1px solid var(--line); color: var(--text); border-radius: 8px; padding: 3px 10px; cursor: pointer; }
+.outline { display: grid; gap: 2px; padding: 10px 12px; margin: 0 0 12px; border-left: 2px solid var(--accent); }
+.outline button { text-align: left; background: none; border: 0; color: var(--muted); font: inherit; font-size: 13px; padding: 4px 8px; border-radius: 6px; cursor: pointer; }
+.outline button:hover { background: var(--card-2); color: var(--text); }
+@media (min-width: 1280px) { .outline { position: fixed; right: 24px; top: 120px; width: 200px; max-height: 60vh; overflow: auto; z-index: 3; background: var(--bg); } }
