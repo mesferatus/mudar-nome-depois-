@@ -112,7 +112,9 @@ export function predict(m: Model, text: string): Prediction {
 /** Avalia o modelo "deixando um de fora": quanto ele acerta frases que nunca viu (0 a 1). */
 export function accuracy(samples: Sample[]): number {
   if (samples.length < 4) return 0
-  let ok = 0
-  samples.forEach((s, i) => { const m = train(samples.filter((_, j) => j !== i)); if (predict(m, s.text).label === s.label) ok++ })
-  return ok / samples.length
+  // com muitas frases, testa uma amostra espalhada (fica rápido até no celular)
+  const step = Math.max(1, Math.ceil(samples.length / 120))
+  let ok = 0, n = 0
+  for (let i = 0; i < samples.length; i += step) { const m = train(samples.filter((_, j) => j !== i)); if (predict(m, samples[i].text).label === samples[i].label) ok++; n++ }
+  return ok / n
 }

@@ -18,7 +18,7 @@ import { addDays, fmt, iso, startOfWeek, WD } from './date'
 import { accuracy, predict, train, type Model } from './kaiml'
 import { brl, goalProgress, parseGasto, weeklyReview, monthSpend } from './life'
 
-export type Taught = { frase: string; intent: string }
+export type Taught = { frase: string; intent: string; peso?: number }
 export interface KaiReply {
   texto: string
   acoes: Action[]
@@ -267,16 +267,16 @@ const BASE: Record<string, string[]> = {
 /** Exemplos de fábrica + o exemplo e o nome de cada intenção. */
 const TREINO: Record<string, string[]> = Object.fromEntries(Object.entries(BASE).map(([k, xs]) => { const i = INTENTS.find(x => x.id === k); return [k, i ? [...xs, i.exemplo, i.label] : xs] }))
 export function brainAccuracy(taught: Taught[] = []) {
-  const samples = [...Object.entries(TREINO).flatMap(([label, xs]) => xs.map(text => ({ text, label }))), ...taught.map(t => ({ text: t.frase, label: t.intent, weight: 2 }))]
+  const samples = [...Object.entries(TREINO).flatMap(([label, xs]) => xs.map(text => ({ text, label }))), ...taught.map(t => ({ text: t.frase, label: t.intent, weight: t.peso ?? 2 }))]
   return Math.round(accuracy(samples) * 100)
 }
 export const brainSize = (taught: Taught[] = []) => Object.values(TREINO).reduce((n, xs) => n + xs.length, 0) + taught.length
 let cache: { key: string; m: Model } | null = null
 /** Treina (ou reaproveita) o modelo com os exemplos + o que você ensinou. */
 export function brain(taught: Taught[] = []) {
-  const key = taught.map(t => t.frase + t.intent).join('|')
+  const key = taught.map(t => t.frase + t.intent + (t.peso ?? '')).join('|')
   if (cache?.key === key) return cache.m
-  const samples = [...Object.entries(TREINO).flatMap(([label, xs]) => xs.map(text => ({ text, label }))), ...taught.map(t => ({ text: t.frase, label: t.intent, weight: 2 }))]
+  const samples = [...Object.entries(TREINO).flatMap(([label, xs]) => xs.map(text => ({ text, label }))), ...taught.map(t => ({ text: t.frase, label: t.intent, weight: t.peso ?? 2 }))]
   cache = { key, m: train(samples) }; return cache.m
 }
 
@@ -284,7 +284,7 @@ export function brain(taught: Taught[] = []) {
 export function detect(text: string, taught: Taught[] = []): { intent?: Intent; score: number; ml?: boolean; top?: { label: string; p: number }[] } {
   const n = norm(text)
   let best: Taught | undefined, bs = 0
-  for (const t of taught) { const s = t.frase === n ? 1 : similar(t.frase, n); if (s > bs) { bs = s; best = t } }
+  for (const t of taught) { const s = t.frase === n ? 1 : similar(t.frase, n) * (t.peso === 1 ? .9 : 1); if (s > bs) { bs = s; best = t } }
   if (best && bs >= 0.6) return { intent: INTENTS.find(i => i.id === best!.intent), score: 10 }
   let win: Intent | undefined, ws = 0
   for (const i of INTENTS) {
