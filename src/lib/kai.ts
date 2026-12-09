@@ -272,3 +272,28 @@ export function organize(d: Data, text: string, now = new Date()): Organized {
   return { acoes, ideias, resumo: partes.length ? `Entendi ${partes.join(', ')}.` : 'Não achei nada para organizar.' }
 }
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
+/*
+ * Kai percebe rotinas: tarefas com o mesmo "jeitão" de título (sem números/datas),
+ * feitas ou com prazo no mesmo dia da semana, pelo menos 2 vezes, e que ainda não repetem sozinhas.
+ */
+export interface RoutineHint { key: string; title: string; weekday: number; count: number; projectId?: string }
+const stem = (t: string) => norm(t).replace(/\b\d+[/\-.]?\d*\b/g, '').replace(/\b(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\w*\b/g, '').replace(/\s+/g, ' ').trim()
+export function routineHints(d: Data, dismissed: string[] = []): RoutineHint[] {
+  const groups = new Map<string, { title: string; days: number[]; projectId?: string; repeating: boolean }>()
+  for (const t of d.tasks) {
+    const k = stem(t.title); if (k.length < 4) continue
+    const ref = t.doneAt ?? t.due; if (!ref) continue
+    const g = groups.get(k) ?? { title: t.title.replace(/\s*\d+[/\-.]\d+([/\-.]\d+)?\s*/g, ' ').trim(), days: [], projectId: t.projectId, repeating: false }
+    g.days.push(new Date(ref + 'T12:00').getDay()); if (t.repeat) g.repeating = true
+    groups.set(k, g)
+  }
+  const out: RoutineHint[] = []
+  for (const [k, g] of groups) {
+    if (g.repeating || g.days.length < 2 || dismissed.includes(k)) continue
+    const freq = new Map<number, number>(); g.days.forEach(x => freq.set(x, (freq.get(x) ?? 0) + 1))
+    const [weekday, count] = [...freq].sort((a, b) => b[1] - a[1])[0]
+    if (count >= 2) out.push({ key: k, title: g.title, weekday, count, projectId: g.projectId })
+  }
+  return out.sort((a, b) => b.count - a.count).slice(0, 3)
+}

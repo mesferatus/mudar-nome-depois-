@@ -6,14 +6,17 @@ import { Btn, Card, Icon, Page, spring } from '../components/ui'
 import { applyActions, describe, type Action } from '../lib/ai'
 import { Receipt } from '../components/Receipt'
 import { KaiFace, kaiLevel, KAI_LEVELS, type Mood } from '../components/Kai'
-import { brainSize, INTENTS, kai, norm, runIntent, type KaiReply } from '../lib/kai'
+import { brainSize, routineHints, INTENTS, kai, norm, runIntent, type KaiReply } from '../lib/kai'
 
 type Msg = { role: 'user' | 'assistant'; content: string; acoes?: Action[]; applied?: boolean; sugestoes?: KaiReply['sugestoes']; pergunta?: string }
 const CHIPS = ['O que tenho hoje?', 'Por onde eu começo?', 'O que está atrasado?', 'Planeja minha semana', 'Resumo pro gestor', 'Como estou indo?']
 
 /** Kai: assistente por regras que aprende com você e evolui com o uso. */
 export default function Assistant() {
-  const { data, replaceAll, setSettings, toast } = useStore()
+  const { data, replaceAll, setSettings, toast, upsertTask } = useStore()
+  const hints = routineHints(data, data.settings.kaiDismissed ?? [])
+  const WDN = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
+  const nextWd = (wd: number) => { const x = new Date(); x.setDate(x.getDate() + (((wd - x.getDay()) + 7) % 7 || 7)); return x.toISOString().slice(0, 10) }
   const [msgs, setMsgs] = useState<Msg[]>([])
   const [input, setInput] = useState('')
   const [typing, setTyping] = useState(false)
@@ -110,6 +113,14 @@ export default function Assistant() {
       </div>
 
       <div className="ai-side">
+        {hints.length > 0 && <Card title="A Kai percebeu 💡" sub="rotinas">
+          <div className="kai-hints">{hints.map(h => <motion.div key={h.key} className="kai-hint" layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
+            <span>Toda <b>{WDN[h.weekday]}</b> você faz <b>“{h.title}”</b> ({h.count}x). Quer que vire tarefa que se repete sozinha?</span>
+            <div className="row" style={{ gap: 6, justifyContent: 'flex-end' }}>
+              <Btn variant="sm ghost" onClick={() => setSettings({ kaiDismissed: [...(data.settings.kaiDismissed ?? []), h.key] })}>Agora não</Btn>
+              <Btn variant="sm primary" onClick={() => { upsertTask({ title: h.title, repeat: 'semanal', due: nextWd(h.weekday), start: nextWd(h.weekday), projectId: h.projectId, priority: 'media', status: 'todo', tags: ['rotina'] }); setSettings({ kaiDismissed: [...(data.settings.kaiDismissed ?? []), h.key], kaiXp: xp + 3 }); play('chime'); toast(`Pronto! “${h.title}” toda ${WDN[h.weekday]} 🔁`) }}>Sim, criar</Btn>
+            </div></motion.div>)}</div>
+        </Card>}
         <Card title={`Nível ${lv.n} · ${lv.name}`} sub={`${xp} XP`}>
           <div className="kai-lv">
             <KaiFace size={64} mood="happy" level={xp} />

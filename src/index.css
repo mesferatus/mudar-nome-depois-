@@ -1267,3 +1267,16 @@ body {
 .cmt-quote-new span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @keyframes cmt-flash { 0%, 100% { background: transparent } 30% { background: color-mix(in srgb, var(--warn) 35%, transparent) } }
 .cmt-flash { animation: cmt-flash 1.4s ease 2; border-radius: 6px; }
+.kai-hints { display: grid; gap: 10px; } .kai-hint { display: grid; gap: 8px; font-size: 13.5px; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); }
+.bn-sticker { display: flex; padding: 4px 0; }
+.bn-sticker button { border: 0; background: none; cursor: pointer; font-size: 58px; line-height: 1; padding: 6px; filter: drop-shadow(0 0 0 #fff) drop-shadow(2px 3px 0 rgba(0,0,0,.18)); transition: transform .25s cubic-bezier(.2,1.6,.4,1); }
+.bn-sticker button span, .bn-sticker button svg { display: block; filter: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff); }
+.bn-sticker button:hover { transform: scale(1.08) rotate(0deg) !important; }
+/* tablet em pé: quadro em 2 colunas e gráficos lado a lado */
+@media (min-width: 700px) and (max-width: 899px) {
+  .board { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+  .dash { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+}
+.cmt button.cmt-q { width: auto; height: auto; display: block; max-width: 100%; padding: 3px 8px; color: var(--muted); }
+.bn-wrap .ProseMirror-selectednode > .bn-block-content[data-content-type="sticker"], .bn-wrap [data-content-type="sticker"] { outline: none !important; box-shadow: none !important; }
+.bn-sticker button:focus-visible { outline: 2px dashed var(--accent); outline-offset: 2px; border-radius: 12px; }
