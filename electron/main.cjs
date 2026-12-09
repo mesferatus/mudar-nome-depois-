@@ -141,10 +141,11 @@ ipcMain.handle('kairotec:outlook', () => new Promise(resolve => {
 }))
 
 // Requisições sem o bloqueio de navegador (CORS): Notion e links de calendário (HTTPS).
-ipcMain.handle('kairotec:fetch', async (_e, { url, method = 'GET', headers = {}, body }) => {
+ipcMain.handle('kairotec:fetch', async (_e, { url, method = 'GET', headers = {}, body, bodyBase64, wantBase64 }) => {
   if (typeof url !== 'string' || (!url.startsWith('https://'))) return { ok: false, status: 0, text: 'Destino não permitido' }
   try {
-    const r = await net.fetch(url, { method, headers, body })
+    const r = await net.fetch(url, { method, headers, body: bodyBase64 ? Buffer.from(bodyBase64, 'base64') : body })
+    if (wantBase64) return { ok: r.ok, status: r.status, text: '', base64: Buffer.from(await r.arrayBuffer()).toString('base64') }
     return { ok: r.ok, status: r.status, text: await r.text() }
   } catch (e) { return { ok: false, status: 0, text: String(e.message || e) } }
 })

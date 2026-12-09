@@ -5,6 +5,7 @@ import { useStore } from '../lib/store'
 import { Btn, Card, Icon } from './ui'
 import { isDesktop, syncOutlook, syncIcsUrl, importFromNotionApi, addImported } from '../lib/integrations'
 import { importNotionZip } from '../lib/notion'
+import { MsAccount } from './MsAccount'
 import { pairCode, applyPairCode, syncConnected, pullSync } from '../lib/cloudsync'
 
 const WEB_URL = (import.meta.env.VITE_WEB_URL as string | undefined) ?? `${location.origin}${import.meta.env.BASE_URL}`
@@ -23,6 +24,7 @@ export function Connections() {
   const [qr, setQr] = useState<string>()
   const [code, setCode] = useState('')
   const [ics, setIcs] = useState(s.icsUrl ?? '')
+  const [gIcs, setGIcs] = useState(s.googleIcs ?? '')
   const [notionToken, setNotionToken] = useState('')
   const [prog, setProg] = useState(0)
   const [prefs, setPrefs] = useState<{ startup?: boolean; tray?: boolean; version?: string }>({})
@@ -38,6 +40,7 @@ export function Connections() {
   const icsEvents = data.events.filter(e => e.source === 'ics').length
 
   return <>
+    <MsAccount />
     <Card title="Outlook" sub={desk ? (s.outlookAuto ? `automático · ${ago(s.lastOutlookSync)}` : '') : 'no app de desktop'}>
       {desk ? <>
         <div className="list-row"><span className="cx-ic">📅</span><div style={{ flex: 1 }}><b>Agenda do Outlook deste computador</b>
@@ -51,6 +54,12 @@ export function Connections() {
         <div className="row"><input className="input" placeholder="https://outlook.office365.com/owa/calendar/…/calendar.ics" value={ics} onChange={e => setIcs(e.target.value)} />
           <Btn variant="sm" disabled={!ics.trim() || busy === 'ics'} onClick={() => run('ics', async () => { const r = await syncIcsUrl(data, ics); if (r.error) { toast(r.error); return } replaceAll({ ...r.data!, settings: { ...r.data!.settings, icsUrl: ics.trim() } }); toast(`${r.count} eventos do link`) })}>{busy === 'ics' ? '…' : 'Assinar'}</Btn>
           {s.icsUrl && <Btn variant="sm ghost" onClick={() => { replaceAll({ ...data, events: data.events.filter(e => e.source !== 'ics'), settings: { ...s, icsUrl: undefined } }); setIcs(''); toast('Assinatura removida') }}>Remover</Btn>}
+        </div></div></div>
+      <div className="list-row" style={{ alignItems: 'flex-start' }}><span className="cx-ic">🟦</span><div style={{ flex: 1 }}><b>Google Agenda</b>
+        <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>No computador, abra calendar.google.com → ⚙️ Configurações → clique na sua agenda (à esquerda) → role até <i>“Endereço secreto no formato iCal”</i> → copie e cole aqui. Atualiza a cada 30 min. {data.events.filter(e => e.source === 'google').length ? `${data.events.filter(e => e.source === 'google').length} eventos.` : ''}</div>
+        <div className="row"><input className="input" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" value={gIcs} onChange={e => setGIcs(e.target.value)} />
+          <Btn variant="sm" disabled={!gIcs.trim() || busy === 'g'} onClick={() => run('g', async () => { const r = await syncIcsUrl(data, gIcs, 'google'); if (r.error) { toast(r.error); return } replaceAll({ ...r.data!, settings: { ...r.data!.settings, googleIcs: gIcs.trim() } }); toast(`Google Agenda: ${r.count} eventos ✓`) })}>{busy === 'g' ? '…' : 'Assinar'}</Btn>
+          {s.googleIcs && <Btn variant="sm ghost" onClick={() => { replaceAll({ ...data, events: data.events.filter(e => e.source !== 'google'), settings: { ...s, googleIcs: undefined } }); setGIcs(''); toast('Google Agenda removida') }}>Remover</Btn>}
         </div></div></div>
     </Card>
 

@@ -26,12 +26,32 @@ public class KaiWidget extends AppWidgetProvider {
       String raw = p.getString("widget", null);
       if (raw != null) {
         JSONObject o = new JSONObject(raw);
-        hello = o.optString("hello", hello);
-        sub = o.optString("sub", sub);
-        JSONArray t = o.optJSONArray("tasks");
-        StringBuilder b = new StringBuilder();
-        if (t != null) for (int i = 0; i < t.length() && i < 5; i++) b.append("○  ").append(t.getString(i)).append('\n');
-        list = b.length() > 0 ? b.toString().trim() : "Nada para hoje ✿";
+        JSONArray items = o.optJSONArray("items");
+        if (items != null) {
+          // recalcula sozinho: "hoje" e a saudação mudam mesmo com o app fechado
+          java.util.Calendar c = java.util.Calendar.getInstance();
+          String today = String.format(java.util.Locale.US, "%04d-%02d-%02d", c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH) + 1, c.get(java.util.Calendar.DAY_OF_MONTH));
+          int h = c.get(java.util.Calendar.HOUR_OF_DAY);
+          String name = o.optString("name", "");
+          hello = (h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite") + (name.isEmpty() ? "" : ", " + name) + "!";
+          StringBuilder b = new StringBuilder(); int n = 0, late = 0;
+          JSONArray evs = o.optJSONArray("events");
+          if (evs != null) for (int i = 0; i < evs.length(); i++) { JSONObject e = evs.getJSONObject(i); if (today.equals(e.optString("d")) && n < 5) { b.append("◷  ").append(e.optString("s")).append("  ").append(e.optString("t")).append('\n'); n++; } }
+          for (int i = 0; i < items.length(); i++) {
+            JSONObject it = items.getJSONObject(i); String d = it.optString("d");
+            if (d.compareTo(today) <= 0) { if (d.compareTo(today) < 0) late++; if (n < 6) { b.append(d.compareTo(today) < 0 ? "⚠  " : "○  ").append(it.optString("t")).append('\n'); n++; } }
+          }
+          int total = 0; for (int i = 0; i < items.length(); i++) if (items.getJSONObject(i).optString("d").compareTo(today) <= 0) total++;
+          sub = total > 0 ? total + " para hoje" + (late > 0 ? " · " + late + " atrasada" + (late > 1 ? "s" : "") : "") : "Dia livre ✿";
+          list = b.length() > 0 ? b.toString().trim() : "Nada para hoje ✿";
+        } else {
+          hello = o.optString("hello", hello);
+          sub = o.optString("sub", sub);
+          JSONArray t = o.optJSONArray("tasks");
+          StringBuilder b = new StringBuilder();
+          if (t != null) for (int i = 0; i < t.length() && i < 5; i++) b.append("○  ").append(t.getString(i)).append('\n');
+          list = b.length() > 0 ? b.toString().trim() : "Nada para hoje ✿";
+        }
       }
     } catch (Exception ignored) { }
     v.setTextViewText(R.id.kw_hello, hello);

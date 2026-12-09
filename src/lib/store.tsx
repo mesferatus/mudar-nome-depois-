@@ -105,17 +105,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const skipPush = useRef(false)
   // busca a versão da nuvem ao abrir, ao voltar para o app e a cada 2 min
   useEffect(() => {
-    const pull = () => { if (!syncConnected()) return; pullSync(ref.current).then(d => { if (d) { skipPush.current = d.updatedAt === ref.current.updatedAt; ref.current = d; setData(d); setSync({ cloudSync: 'ok' }) } }).catch(() => setSync({ cloudSync: 'erro' })) }
+    const pull = () => { if (!syncConnected()) return; pullSync(ref.current).then(d => { if (d) { skipPush.current = d.updatedAt === ref.current.updatedAt; ref.current = d; setData(d) } setSync({ cloudSync: 'ok', lastCloud: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), cloudError: undefined }) }).catch(e => cloudFail(e)) }
     pull()
     const v = () => { if (document.visibilityState === 'visible') pull() }
-    document.addEventListener('visibilitychange', v); window.addEventListener('focus', pull); const i = setInterval(pull, 120000)
-    return () => { document.removeEventListener('visibilitychange', v); window.removeEventListener('focus', pull); clearInterval(i) }
+    document.addEventListener('visibilitychange', v); window.addEventListener('focus', pull); window.addEventListener('kairotec:pull', pull); window.addEventListener('online', pull); const i = setInterval(pull, 120000)
+    return () => { document.removeEventListener('visibilitychange', v); window.removeEventListener('focus', pull); window.removeEventListener('kairotec:pull', pull); window.removeEventListener('online', pull); clearInterval(i) }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   const first = useRef(true)
 
   const setSync = (s: Partial<SyncState>) => setSyncS(p => ({ ...p, ...s }))
-  const toast = (msg: string, action?: ToastAction) => { const id = uid(); setToasts(t => [...t.slice(-2), { id, msg, action }]); setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), action ? 6000 : 2800) }
+  // falha na nuvem: guarda o motivo e avisa UMA vez (não fica repetindo a cada salvamento)
+  const warned = useRef(false)
+  const cloudFail = (e: unknown) => {
+    const msg = !navigator.onLine ? 'sem internet — guardo aqui e envio quando voltar' : (e as Error)?.message ?? 'erro desconhecido'
+    setSync({ cloudSync: 'erro', cloudError: msg })
+    if (!warned.current) { warned.current = true; toast(`☁️ Não consegui sincronizar: ${msg}`) }
+  }
+  useEffect(() => { const on = () => { warned.current = false }; window.addEventListener('online', on); return () => window.removeEventListener('online', on) }, [])
+  const toast = (msg: string, action?: ToastAction) => { const id = uid(); setToasts(t => [...t.slice(-2), { id, msg, action }]); setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), action ? 8000 : Math.min(7000, Math.max(3500, msg.length * 70))) }
 
   useEffect(() => { loadHandles().then(h => setSync({ cloudName: h.cloud?.name, excelName: h.excel?.name })) }, [])
 
@@ -134,7 +142,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     clearTimeout(timer.current)
     timer.current = window.setTimeout(() => {
       setSync({ status: 'saving' })
-      const cloud = skipPush.current ? Promise.resolve() : pushSync(data).then(() => setSync({ cloudSync: 'ok' })).catch(e => setSync({ cloudSync: 'erro', error: `Sincronização: ${(e as Error).message}` }))
+      const cloud = skipPush.current ? Promise.resolve() : pushSync(data).then(() => setSync({ cloudSync: 'ok', lastCloud: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), cloudError: undefined })).catch(e => cloudFail(e))
       skipPush.current = false
       Promise.all([syncAll(data), cloud]).then(([r]) => setSync({ status: r.error ? 'error' : 'saved', lastSaved: new Date().toLocaleTimeString('pt-BR'), error: r.error }))
     }, 1200)

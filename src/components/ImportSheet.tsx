@@ -46,6 +46,8 @@ export function ImportSheet() {
             {preview.newProjects.length > 0 && <> · {preview.newProjects.length} {preview.newProjects.length === 1 ? 'projeto novo' : 'projetos novos'} ({preview.newProjects.join(', ')})</>}
             {preview.dupes > 0 && <> · {preview.dupes} já existiam (puladas)</>}
             {preview.skipped > 0 && <> · {preview.skipped} sem título (puladas)</>}
+            {preview.problemas.length > 0 && <details className="imp-err" open={preview.problemas.length <= 5}><summary>⚠️ {preview.problemas.length} {preview.problemas.length === 1 ? 'aviso' : 'avisos'} — veja quais linhas</summary>
+              <ul>{preview.problemas.slice(0, 50).map((p, i) => <li key={i}><b>Linha {p.linha}:</b> {p.motivo}</li>)}{preview.problemas.length > 50 && <li>…e mais {preview.problemas.length - 50}</li>}</ul></details>}
             <ul>{preview.tasks.slice(0, 4).map((t, i) => <li key={i}>{t.title}{t.due ? ` · ${fmt(t.due)}` : ''}{t.priority === 'alta' ? ' 🔥' : ''}</li>)}{preview.tasks.length > 4 && <li className="muted">…e mais {preview.tasks.length - 4}</li>}</ul>
           </div>}
         </>}

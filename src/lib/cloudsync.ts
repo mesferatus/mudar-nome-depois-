@@ -11,7 +11,7 @@ const get = (k: string) => { try { return localStorage.getItem(k) ?? undefined }
 const set = (k: string, v?: string) => { try { if (v === undefined) localStorage.removeItem(k); else localStorage.setItem(k, v) } catch { /* ignore */ } }
 export const syncConnected = () => !!get(K_TOKEN) && !!get(K_GIST)
 
-async function gh(path: string, init: RequestInit = {}) {
+export async function gh(path: string, init: RequestInit = {}) {
   const r = await fetch(API + path, { ...init, headers: { Authorization: `Bearer ${get(K_TOKEN)}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', ...init.headers } })
   if (r.status === 401) throw new Error('Token inválido ou expirado')
   if (!r.ok) throw new Error(`GitHub respondeu ${r.status}`)

@@ -5,7 +5,7 @@ import { Btn, Card, Icon, Page, spring } from '../components/ui'
 import { KaiFace } from '../components/Kai'
 import { applyActions, describe, type Action } from '../lib/ai'
 import { organize } from '../lib/kai'
-import { listen, voiceSupported } from '../lib/voice'
+import { voiceError, listen, voiceSupported } from '../lib/voice'
 
 /** Caixa de ideias: fale ou escreva tudo o que está pensando — a Kai separa em tarefas, eventos, feitos e ideias. */
 export default function Ideas() {
@@ -24,7 +24,7 @@ export default function Ideas() {
     if (!voiceSupported()) { toast('Aqui o ditado do navegador não existe — use o 🎤 do teclado do celular'); return }
     setRec(true); navigator.vibrate?.(10)
     stop.current = listen((fin, inter) => { if (fin) setText(t => (t ? t.replace(/\s*$/, '') + ' ' : '') + fin.trim() + '.'); setInterim(inter) },
-      err => { setRec(false); setInterim(''); stop.current = null; if (err === 'permissao') toast('Libere o microfone para o Kairotec'); else if (err && err !== 'sem-suporte') toast('O ditado parou — toque de novo') })
+      err => { setRec(false); setInterim(''); stop.current = null; const m = voiceError(err); if (m) toast(m) })
   }
   const run = () => { stop.current?.(); const r = organize(data, text); setPlan(r); setOn(Object.fromEntries(r.acoes.map((_, i) => [i, true]))) }
   const apply = () => {

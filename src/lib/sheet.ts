@@ -47,24 +47,29 @@ export function toIsoDate(v: unknown, now = new Date()): string | undefined {
 const toPrio = (v: string): Priority | undefined => { const k = n(v); return /alta|high|urgent|critic|1/.test(k) ? 'alta' : /baixa|low|3/.test(k) ? 'baixa' : /media|normal|medium|2/.test(k) ? 'media' : undefined }
 const toStatus = (v: string): Status | undefined => { const k = n(v); return /conclu|feito|done|finaliz|ok|entregue/.test(k) ? 'done' : /andamento|doing|fazendo|progress|execu/.test(k) ? 'doing' : /revis|review|valida|aprova/.test(k) ? 'review' : /fazer|todo|pendente|aberto|novo|backlog/.test(k) ? 'todo' : undefined }
 
-export interface ImportPreview { tasks: Omit<Task, 'id' | 'createdAt'>[]; newProjects: string[]; skipped: number; dupes: number }
+export interface ImportPreview { tasks: Omit<Task, 'id' | 'createdAt'>[]; newProjects: string[]; skipped: number; dupes: number; problemas: { linha: number; motivo: string }[] }
 export function buildImport(d: Data, rows: string[][], fields: Field[], hasHeader = true): ImportPreview {
   const body = hasHeader ? rows.slice(1) : rows
   const have = new Set(d.tasks.map(t => n(t.title)))
   const newProjects = new Set<string>(); let skipped = 0, dupes = 0
   const tasks: ImportPreview['tasks'] = []
-  for (const r of body) {
+  const problemas: ImportPreview['problemas'] = []
+  body.forEach((r, idx) => {
+    const linha = idx + (hasHeader ? 2 : 1)
     const get = (f: Field) => { const i = fields.indexOf(f); return i >= 0 ? (r[i] ?? '').trim() : '' }
-    const title = get('titulo'); if (!title) { skipped++; continue }
-    if (have.has(n(title))) { dupes++; continue }
+    const title = get('titulo')
+    if (!title) { if (r.some(c => c?.trim())) { skipped++; problemas.push({ linha, motivo: 'sem título' }) } return }
+    if (have.has(n(title))) { dupes++; problemas.push({ linha, motivo: `“${title}” já existe` }); return }
+    const pz = get('prazo'); if (pz && !toIsoDate(pz)) problemas.push({ linha, motivo: `prazo “${pz}” não entendido (importada sem prazo)` })
+    const hs = get('horas'); if (hs && isNaN(parseFloat(hs.replace(',', '.')))) problemas.push({ linha, motivo: `horas “${hs}” não é número` })
     have.add(n(title))
     const proj = get('projeto'); const pid = proj ? d.projects.find(p => n(p.name) === n(proj))?.id : undefined
     if (proj && !pid) newProjects.add(proj)
     const st = toStatus(get('status')) ?? 'todo', h = parseFloat(get('horas').replace(',', '.'))
     tasks.push({ title, due: toIsoDate(get('prazo')), projectId: pid ?? (proj ? `new:${proj}` : undefined), priority: toPrio(get('prioridade')) ?? 'media', status: st,
       estimate: isNaN(h) ? undefined : h, notes: get('notas') || undefined, tags: ['importado'], ...(st === 'done' ? { doneAt: toIsoDate(get('prazo')) ?? new Date().toISOString().slice(0, 10) } : {}) })
-  }
-  return { tasks, newProjects: [...newProjects], skipped, dupes }
+  })
+  return { tasks, newProjects: [...newProjects], skipped, dupes, problemas }
 }
 
 const COLORS = ['#5b8def', '#e0a458', '#6fbf8e', '#c97b9b', '#9b7fd1', '#4fb3b3', '#d0705a']

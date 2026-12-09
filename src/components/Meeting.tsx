@@ -7,7 +7,7 @@ import { extractActions } from '../lib/kaidoc'
 import { applyActions, describe, type Action } from '../lib/ai'
 import { fmt, iso } from '../lib/date'
 import { play } from '../lib/sound'
-import { listen, voiceSupported } from '../lib/voice'
+import { listen, voiceError, voiceSupported } from '../lib/voice'
 
 /** Modo reunião: pauta + cronômetro + anotações; ao encerrar vira nota e a Kai separa as tarefas. Abre com 'kairotec:meeting'. */
 export function Meeting() {
@@ -39,7 +39,7 @@ export function Meeting() {
   const mic = () => {
     if (rec) { stop.current?.(); return }
     if (!voiceSupported()) return toast('Ditado indisponível aqui — use o 🎤 do teclado')
-    setRec(true); stop.current = listen((fin) => { if (fin) setNotes(t => (t ? t.replace(/\s*$/, '') + '\n' : '') + fin.trim() + '.') }, () => { setRec(false); stop.current = null })
+    setRec(true); stop.current = listen((fin) => { if (fin) setNotes(t => (t ? t.replace(/\s*$/, '') + '\n' : '') + fin.trim() + '.') }, err => { setRec(false); stop.current = null; const m = voiceError(err); if (m) toast(m) })
   }
 
   return <AnimatePresence>{open && <motion.div className="overlay meet-over" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>

@@ -1,8 +1,8 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import { StoreProvider, useStore } from './lib/store'
 import { EditorsProvider, useEditors } from './components/editors'
-import { Icon, spring } from './components/ui'
+import { Icon, Modal, spring } from './components/ui'
 import { Logo } from './components/Logo'
 import { KaiBuddy, kaiDo } from './components/Kai'
 import { ImportSheet } from './components/ImportSheet'
@@ -12,6 +12,11 @@ import { updateWidget } from './lib/widget'
 import { monthlyReport, prevMonthKey, monthKey } from './lib/monthly'
 import { achievements, OUTFITS } from './lib/wellbeing'
 import { season, weeklyReview } from './lib/life'
+import { updateShared } from './lib/sharelist'
+import { msConnected, msPullExcel, msSyncCalendar, msUploadExcel } from './lib/msgraph'
+import { PullRefresh } from './components/PullRefresh'
+import { Tour } from './components/Tour'
+import { APK_URL, apkUpdateAvailable, onBackButton } from './lib/native'
 import { play, setSoundOn } from './lib/sound'
 import { requestNote } from './lib/nav'
 import { applyPairCode, pullSync } from './lib/cloudsync'
@@ -42,12 +47,14 @@ const NAV = [
   { id: 'rotinas', l: 'Rotinas', i: 'bolt', k: '8', C: Routines, mob: false },
   { id: 'ajustes', l: 'Ajustes', i: 'gear', k: '9', C: Settings, mob: false },
 ]
+const fold = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 const LEGACY: Record<string, string> = { painel: 'inicio', planner: 'calendario', agenda: 'calendario' }
 
 function Palette({ open, close, go }: { open: boolean; close: () => void; go: (v: string) => void }) {
   const { data, setSettings, upsertNote } = useStore(); const { editTask, editEvent, quick } = useEditors()
   const [q, setQ] = useState(''), [i, setI] = useState(0)
-  const opts = useMemo(() => {
+  // índice montado UMA vez por mudança nos dados (não a cada tecla); busca sem acento e também dentro das notas
+  const index = useMemo(() => {
     const base = [
       { l: 'Nova tarefa', h: 'ação', run: () => quick({ kind: 'task' }) },
       { l: 'Novo evento', h: 'ação', run: () => quick({ kind: 'event' }) },
@@ -62,11 +69,21 @@ function Palette({ open, close, go }: { open: boolean; close: () => void; go: (v
       ...THEMES.map(t => ({ l: `Tema: ${t.name}`, h: 'tema', run: () => setSettings({ theme: t.id }) })),
       ...data.tasks.map(t => ({ l: t.title, h: 'tarefa', run: () => editTask(t) })),
       ...data.events.map(e => ({ l: e.title, h: `evento ${e.date.slice(5).split('-').reverse().join('/')}`, run: () => editEvent(e) })),
-      ...data.notes.filter(n => !n.trashed).map(n => ({ l: `${n.icon ?? '📄'} ${n.title}`, h: 'página', run: () => { requestNote(n.id); go('notas') } })),
-    ]
-    const s = q.toLowerCase()
-    return base.filter(o => o.l.toLowerCase().includes(s)).slice(0, 9)
-  }, [q, data, editTask, editEvent, quick, go, setSettings, upsertNote])
+      ...data.notes.filter(n => !n.trashed).map(n => ({ l: `${n.icon ?? '📄'} ${n.title}`, h: 'página', body: fold(n.body.slice(0, 4000)), run: () => { requestNote(n.id); go('notas') } })),
+    ] as { l: string; h: string; body?: string; run: () => void }[]
+    return base.map(o => ({ ...o, k: fold(o.l) }))
+  }, [data, editTask, editEvent, quick, go, setSettings, upsertNote])
+  const dq = useDeferredValue(q)
+  const opts = useMemo(() => {
+    const s = fold(dq.trim()); if (!s) return index.slice(0, 9)
+    const out: (typeof index[number] & { score: number })[] = []
+    for (const o of index) {
+      const at = o.k.indexOf(s)
+      const score = at === 0 ? 3 : at > 0 ? (o.k[at - 1] === ' ' ? 2 : 1) : o.body?.includes(s) ? .5 : 0
+      if (score) { out.push({ ...o, score, h: score === .5 ? `${o.h} · no texto` : o.h }); if (out.length > 200) break }
+    }
+    return out.sort((a, b) => b.score - a.score).slice(0, 9)
+  }, [dq, index])
   useEffect(() => { if (open) { setQ(''); setI(0) } }, [open])
   const pick = (k: number) => { opts[k]?.run(); close() }
   return <AnimatePresence>{open && <motion.div className="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={close}>
@@ -97,7 +114,10 @@ function Shell() {
   // Outlook (a cada 15 min) e link .ics (a cada 30 min), sozinhos
   useEffect(() => {
     const outlook = () => { if (live.current.settings.outlookAuto) syncOutlook(live.current).then(r => { if (r.data) replaceAll(r.data) }) }
-    const ics = () => { const u = live.current.settings.icsUrl; if (u) syncIcsUrl(live.current, u).then(r => { if (r.data) replaceAll(r.data) }) }
+    const ics = () => {
+      const u = live.current.settings.icsUrl; if (u) syncIcsUrl(live.current, u).then(r => { if (r.data) replaceAll(r.data) })
+      const g = live.current.settings.googleIcs; if (g) setTimeout(() => syncIcsUrl(live.current, g, 'google').then(r => { if (r.data) replaceAll(r.data) }), 3000)
+    }
     const t1 = setTimeout(() => { outlook(); ics() }, 4000)
     const i1 = setInterval(outlook, 15 * 60000), i2 = setInterval(ics, 30 * 60000)
     return () => { clearTimeout(t1); clearInterval(i1); clearInterval(i2) }
@@ -133,6 +153,16 @@ function Shell() {
     window.addEventListener('pointermove', h, { passive: true }); return () => window.removeEventListener('pointermove', h)
   }, [])
   useEffect(() => { try { localStorage.setItem('kairotec:view', view) } catch { /* ignore */ } }, [view])
+  // Android: botão voltar fecha janelas → volta ao Início → só então minimiza
+  const viewRef = useRef(view); viewRef.current = view
+  useEffect(() => onBackButton(() => {
+    const ov = [...document.querySelectorAll<HTMLElement>('.overlay, .sheet-bg, .pal-bg, .rc-bg')].pop()
+    if (ov) { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); ov.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); ov.dispatchEvent(new MouseEvent('click', { bubbles: true })); return true }
+    if (viewRef.current !== 'inicio') { setView('inicio'); return true }
+    return false
+  }), [])
+  // Android: avisa quando sai um APK novo
+  useEffect(() => { const t = setTimeout(() => apkUpdateAvailable().then(ok => ok && toast('📱 Saiu um APK novo do Kairotec', { label: 'Baixar', run: () => window.open(APK_URL, '_blank') })), 8000); return () => clearTimeout(t) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (!live.current.settings.onboarded) return // boas-vindas aberta: sem atalhos
@@ -151,6 +181,7 @@ function Shell() {
       const step = (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === '[' || e.key === ']')) ? (e.key === ']' ? 1 : -1)
         : (e.ctrlKey && (e.key === 'PageDown' || e.key === 'PageUp')) ? (e.key === 'PageDown' ? 1 : -1) : 0
       if (step) { e.preventDefault(); setView(v => NAV[(NAV.findIndex(n => n.id === v) + step + NAV.length) % NAV.length].id) }
+      if (e.key === '?' && !typing) { e.preventDefault(); setKeys(k => !k) }
       if (e.key === 'n' && !e.ctrlKey && !e.metaKey && !e.altKey && !typing && !['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) { e.preventDefault(); quick() }
     }
     window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h)
@@ -161,6 +192,7 @@ function Shell() {
   useEffect(() => { document.title = `${cur.l} · Kairotec` }, [cur.l])
   const overdue = data.tasks.filter(t => t.status !== 'done' && t.due && t.due < new Date().toISOString().slice(0, 10)).length
   const [more, setMore] = useState(false)
+  const [keys, setKeys] = useState(false)
   useEffect(() => { setSoundOn(data.settings.sounds !== false) }, [data.settings.sounds])
   // dias de uso (para as conquistas) + aviso quando destrava roupinha nova
   useEffect(() => {
@@ -213,6 +245,30 @@ function Shell() {
     }, 9000)
     return () => clearTimeout(t)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // conta Microsoft: agenda a cada 15 min; Excel no OneDrive sobe 1 min depois de cada mudança e as edições de lá voltam a cada 5 min
+  useEffect(() => {
+    let stop = false
+    const cal = async () => { const d = live.current; if (stop || !d.settings.msOutlook || !msConnected()) return; try { const r = await msSyncCalendar(d); replaceAll({ ...live.current, events: r.data.events, settings: { ...live.current.settings, lastOutlookSync: r.data.settings.lastOutlookSync } }) } catch { /* tenta de novo depois */ } }
+    const pullX = async () => {
+      const d = live.current; if (stop || !d.settings.msExcel || !msConnected()) return
+      try { const b = await msPullExcel(); if (!b) return; const { applyExcelEdits } = await import('./lib/excel'); const r = await applyExcelEdits(live.current, b); if (r.changed) { replaceAll(r.data); toast(`📊 ${r.changed} ${r.changed === 1 ? 'mudança' : 'mudanças'} do Excel aplicadas`) } } catch { /* ignore */ }
+    }
+    const t = setTimeout(() => { cal(); pullX() }, 5000), i1 = setInterval(cal, 15 * 60000), i2 = setInterval(pullX, 5 * 60000)
+    return () => { stop = true; clearTimeout(t); clearInterval(i1); clearInterval(i2) }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // listas compartilhadas ao vivo: quando o checklist muda, atualiza o link (5 s depois)
+  const shareSig = data.tasks.filter(t => t.shareId).map(t => t.shareId + JSON.stringify(t.checklist) + t.title).join('|')
+  useEffect(() => {
+    if (!shareSig) return
+    const t = setTimeout(() => { live.current.tasks.filter(x => x.shareId).forEach(x => updateShared(x.shareId!, x, live.current.settings.userName?.split(' ')[0]).catch(() => {})) }, 5000)
+    return () => clearTimeout(t)
+  }, [shareSig])
+  const xlTimer = useRef<ReturnType<typeof setTimeout>>()
+  useEffect(() => {
+    if (!data.settings.msExcel || !msConnected()) return
+    clearTimeout(xlTimer.current)
+    xlTimer.current = setTimeout(async () => { try { const { buildWorkbook } = await import('./lib/excel'); await msUploadExcel(await buildWorkbook(live.current)) } catch { /* ignore */ } }, 60000)
+  }, [data.tasks, data.events, data.notes, data.settings.msExcel])
   // backup automático: 10 s depois de abrir, uma vez por semana
   useEffect(() => { const t = setTimeout(() => { makeBackup(live.current).then(b => { if (b) toast('💾 Backup da semana guardado') }).catch(() => {}) }, 10000); return () => clearTimeout(t) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   // festa: concluiu tudo o que vencia hoje → confete
@@ -272,7 +328,7 @@ function Shell() {
       <motion.button whileTap={{ scale: .88 }} className={`tb-me ${more ? 'on' : ''}`} aria-label="Mais" onClick={() => setMore(m => !m)}>
         {(data.settings.userName || 'K').trim()[0].toUpperCase()}</motion.button>
     </header>
-    {view !== 'assistente' && <div className="kai-float"><KaiBuddy size={50} mood={kaiMood.mood} level={data.settings.kaiXp ?? 0} onTap={() => setView('assistente')} /><span className="kai-tip"><span><b>Kai</b> · {kaiMood.tip}</span><small><i className="dot" style={{ background: sync.status === 'error' ? 'var(--bad)' : sync.cloudName || sync.excelName ? 'var(--ok)' : 'var(--faint)' }} />{sync.status === 'error' ? 'Erro ao sincronizar' : sync.cloudName || sync.excelName ? (sync.lastSaved ? `Sincronizado ${sync.lastSaved}` : 'Conectado') : window.kairotecDesktop ? 'Só neste computador' : 'Só neste navegador'}</small></span></div>}
+    {view !== 'assistente' && <div className="kai-float"><KaiBuddy size={50} mood={kaiMood.mood} level={data.settings.kaiXp ?? 0} onTap={() => setView('assistente')} /><span className="kai-tip"><span><b>Kai</b> · {kaiMood.tip}</span><small title={sync.cloudError ?? sync.error ?? ''}><i className="dot" style={{ background: sync.status === 'error' || sync.cloudSync === 'erro' ? 'var(--bad)' : sync.cloudSync === 'ok' || sync.cloudName || sync.excelName ? 'var(--ok)' : 'var(--faint)' }} />{sync.cloudSync === 'erro' ? `Falhou: ${sync.cloudError}` : sync.status === 'error' ? `Erro: ${sync.error ?? 'ao salvar'}` : sync.cloudSync === 'ok' ? `Sincronizado às ${sync.lastCloud}` : sync.cloudName || sync.excelName ? (sync.lastSaved ? `Salvo ${sync.lastSaved}` : 'Conectado') : window.kairotecDesktop ? 'Só neste computador' : 'Só neste navegador'}</small></span></div>}
     <ImportSheet />
     <Meeting />
     <AnimatePresence>{party > 0 && <Confetti key={party} done={() => setParty(0)} />}</AnimatePresence>
@@ -285,6 +341,16 @@ function Shell() {
           onClick={() => { setView(m.id); setMore(false) }}>
           <span className="sheet-ic" style={{ background: m.bg }}><Icon n={m.icon} /></span><b>{m.l}</b><small>{m.d}</small></motion.button>)}</div>
       </motion.div></motion.div>}</AnimatePresence>
+    <PullRefresh />
+    <Tour open={!!data.settings.onboarded && !data.settings.tourKai} onDone={() => replaceAll({ ...live.current, settings: { ...live.current.settings, tourKai: true } })} />
+    <Modal open={keys} onClose={() => setKeys(false)} title="⌨️ Atalhos de teclado">
+      <div className="keys">{[
+        ['Ctrl K', 'Buscar ou executar qualquer coisa'], ['N', 'Criar (tarefa, evento ou página)'], ['Ctrl B', 'Recolher / abrir o menu'],
+        ['Alt 1…0', 'Ir direto para uma aba'], ['[  ]', 'Aba anterior / próxima'], ['Ctrl Z / Ctrl Y', 'Desfazer / refazer'],
+        ['Esc', 'Fechar janela'], ['← → (no cartão)', 'Mudar a coluna da tarefa'], ['Espaço (no cartão)', 'Concluir'], ['Enter (no cartão)', 'Abrir'],
+        ['/ (nas notas)', 'Inserir bloco'], ['Ctrl Alt K', 'Criação rápida (app de PC, de qualquer lugar)'], ['?', 'Esta tela'],
+      ].map(([k, l]) => <div key={k} className="key-row"><kbd>{k}</kbd><span>{l}</span></div>)}</div>
+    </Modal>
     <nav className="side">
       <div className="side-top">
         <button className="nav search" onClick={() => setPal(true)}><span className="ico"><Icon n="search" /></span><span className="lbl">Buscar</span><kbd>Ctrl K</kbd></button>
