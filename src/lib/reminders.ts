@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core'
 import { eventsOn } from './recur'
 import { useEffect } from 'react'
 import type { Data } from './types'
@@ -21,4 +22,34 @@ export function useReminders(data: Data) {
     }
     tick(); const i = setInterval(tick, 30000); return () => clearInterval(i)
   }, [data])
+}
+
+/*
+ * Lembretes da Kai ("me lembra de… às 15h").
+ * Com o app aberto: aviso na tela + som + notificação. No app Android: também agenda uma
+ * notificação do sistema, que chega mesmo com o app fechado.
+ */
+type Lembrete = NonNullable<Data['lembretes']>[number]
+const nid = (s: string) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h) % 2147483000 }
+
+export async function scheduleNative(list: Lembrete[]) {
+  try {
+    if (!Capacitor.isNativePlatform()) return
+    const { LocalNotifications } = await import('@capacitor/local-notifications')
+    if ((await LocalNotifications.requestPermissions()).display !== 'granted') return
+    const future = list.filter(l => !l.done && new Date(l.at).getTime() > Date.now() + 5000)
+    const pending = (await LocalNotifications.getPending()).notifications.map(n => n.id)
+    const want = future.map(l => nid(l.id)), drop = pending.filter(id => !want.includes(id))
+    if (drop.length) await LocalNotifications.cancel({ notifications: drop.map(id => ({ id })) })
+    const add = future.filter(l => !pending.includes(nid(l.id)))
+    if (add.length) await LocalNotifications.schedule({ notifications: add.map(l => ({ id: nid(l.id), title: '🔔 Kai lembrando', body: l.texto, schedule: { at: new Date(l.at), allowWhileIdle: true } })) })
+  } catch { /* sem plugin (navegador) */ }
+}
+
+export function useKaiReminders(data: Data, fire: (l: Lembrete) => void) {
+  useEffect(() => {
+    const tick = () => { const now = Date.now(); for (const l of data.lembretes ?? []) if (!l.done && new Date(l.at).getTime() <= now) fire(l) }
+    tick(); const i = setInterval(tick, 15000); return () => clearInterval(i)
+  }, [data.lembretes, fire])
+  useEffect(() => { scheduleNative(data.lembretes ?? []) }, [data.lembretes])
 }

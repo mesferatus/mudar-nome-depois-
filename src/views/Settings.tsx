@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { listBackups, makeBackup, type Backup } from '../lib/backup'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useStore } from '../lib/store'
 import { Page, Btn, Icon, Seg } from '../components/ui'
@@ -37,6 +38,27 @@ function Sec({ id, icon, title, sub, open, setOpen, children }: { id: string; ic
     </button>
     <AnimatePresence initial={false}>{on && <motion.div className="sec-b" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: .22 }}>
       <div className="sec-in">{children}</div></motion.div>}</AnimatePresence>
+  </div>
+}
+
+function Backups() {
+  const { data, replaceAll, toast } = useStore()
+  const [list, setList] = useState<Backup[] | null>(null)
+  const refresh = () => listBackups().then(setList)
+  useEffect(() => { refresh() }, [])
+  const kb = (n: number) => n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`
+  return <div className="bk">
+    <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+      <b style={{ flex: 1 }}>💾 Backup automático <small className="muted" style={{ fontWeight: 400 }}>· 1 por semana, guarda os 6 últimos{window.kairotecDesktop ? ' + arquivo em Documentos\\Kairotec\\Backups' : ''}</small></b>
+      {window.kairotecDesktop && <Btn variant="sm ghost" onClick={() => window.kairotecDesktop?.backupDir()}>📂 Abrir pasta</Btn>}
+      <Btn variant="sm" onClick={async () => { await makeBackup(data, true); refresh(); play('chime'); toast('Backup feito agora 💾') }}>Fazer agora</Btn>
+    </div>
+    {list && !list.length && <div className="muted" style={{ fontSize: 13 }}>O primeiro backup é feito sozinho em alguns segundos.</div>}
+    {list?.map(b => <div key={b.at} className="list-row">
+      <span style={{ flex: 1 }}>{new Date(b.at).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}<small className="muted"> · {b.data.tasks.length} tarefas · {b.data.notes.length} notas · {kb(b.size)}</small></span>
+      <Btn variant="sm ghost" onClick={() => download(new Blob([JSON.stringify(b.data, null, 2)]), `kairotec-backup-${b.at.slice(0, 10)}.json`)}>Baixar</Btn>
+      <Btn variant="sm ghost" onClick={() => { if (confirm('Voltar tudo para este backup? (dá para desfazer com Ctrl+Z logo em seguida)')) { replaceAll(b.data); toast('Backup restaurado · Ctrl+Z desfaz') } }}>Restaurar</Btn>
+    </div>)}
   </div>
 }
 
@@ -139,8 +161,10 @@ export default function Settings() {
           <Btn variant="sm" onClick={() => setSettings({ onboarded: false })}>Rever</Btn></div>
         </Sec>
         <Sec id="dados" {...p} icon="💾" title="Dados" sub="exportar, backup, começar do zero">
+          <Backups />
           <div className="row wrap">
           <Btn onClick={async () => download(await buildWorkbook(data), 'Kairotec-Planner.xlsx')}><Icon n="sheet" /> Baixar .xlsx</Btn>
+          <Btn onClick={() => window.dispatchEvent(new Event('kairotec:import'))}>📥 Importar planilha</Btn>
           <Btn onClick={() => download(new Blob([JSON.stringify(data, null, 2)]), `kairotec-backup-${new Date().toISOString().slice(0, 10)}.json`)}><Icon n="download" /> Backup .json</Btn>
           <label className="btn"><Icon n="cloud" /> Importar .json<input type="file" accept=".json" hidden onChange={async e => { const f = e.target.files?.[0]; if (!f) return; try { const d = JSON.parse(await f.text()); if (confirm('Substituir todos os dados atuais?')) { replaceAll(d); toast('Dados importados') } } catch { toast('Arquivo inválido') } }} /></label>
           <Btn variant="ghost" onClick={() => { if (confirm('Apagar todas as tarefas, eventos, notas e projetos de exemplo (e os seus)? Tema, nome e conexões ficam. Dá para desfazer logo em seguida.')) startFresh() }}>✨ Começar do zero</Btn>

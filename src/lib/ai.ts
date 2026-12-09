@@ -13,6 +13,7 @@ export type Action =
   | { tipo: 'criar_evento'; titulo: string; data: string; inicio: string; fim: string }
   | { tipo: 'criar_nota'; titulo: string; conteudo: string }
   | { tipo: 'registrar_feito'; titulo: string; projeto?: string }
+  | { tipo: 'lembrete'; texto: string; at: string }
 
 const findTask = (d: Data, id: string) => d.tasks.find(t => t.id === id || t.id.startsWith(id))
 
@@ -27,6 +28,7 @@ export function describe(d: Data, a: Action): string {
     case 'criar_evento': return `Bloco “${a.titulo}” · ${fmt(a.data)} ${a.inicio}–${a.fim}`
     case 'criar_nota': return `Nova nota “${a.titulo}”`
     case 'registrar_feito': return `Registrar como feito: “${a.titulo}”`
+    case 'lembrete': return `🔔 Lembrar “${a.texto}” — ${new Date(a.at).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`
   }
 }
 
@@ -34,12 +36,13 @@ export function describe(d: Data, a: Action): string {
 export function applyActions(d: Data, acoes: Action[]): Data {
   const now = new Date().toISOString(), id = () => 'ai' + Math.random().toString(36).slice(2, 9)
   let tasks: Task[] = [...d.tasks]
-  const events: CalEvent[] = [...d.events], notes: Note[] = [...d.notes]
+  const events: CalEvent[] = [...d.events], notes: Note[] = [...d.notes], lembretes = [...(d.lembretes ?? [])]
   for (const a of acoes) {
     if (a.tipo === 'criar_tarefa') {
       const projectId = d.projects.find(p => a.projeto && p.name.toLowerCase().includes(a.projeto.toLowerCase()))?.id
       tasks.push({ id: id(), title: a.titulo.trim(), status: 'todo', priority: a.prioridade ?? 'media', due: a.prazo, start: iso(new Date()), estimate: a.horas, projectId, tags: ['assistente'], createdAt: now })
     } else if (a.tipo === 'criar_evento') events.push({ id: id(), title: a.titulo, date: a.data, start: a.inicio, end: a.fim })
+    else if (a.tipo === 'lembrete') lembretes.push({ id: id(), texto: a.texto, at: a.at })
     else if (a.tipo === 'registrar_feito') { const projectId = d.projects.find(p => a.projeto && p.name.toLowerCase().includes(a.projeto.toLowerCase()))?.id; tasks.push({ id: id(), title: a.titulo.trim(), status: 'done', priority: 'media', start: iso(new Date()), due: iso(new Date()), doneAt: iso(new Date()), projectId, tags: ['ideias'], createdAt: now }) }
     else if (a.tipo === 'criar_nota') notes.push({ id: id(), title: a.titulo, body: a.conteudo, folder: 'Assistente', tags: ['assistente'], icon: '✨', updatedAt: now })
     else {
@@ -50,5 +53,5 @@ export function applyActions(d: Data, acoes: Action[]): Data {
       tasks = tasks.map(x => x.id === t.id ? upd : x)
     }
   }
-  return { ...d, tasks, events, notes, updatedAt: now }
+  return { ...d, tasks, events, notes, lembretes, updatedAt: now }
 }

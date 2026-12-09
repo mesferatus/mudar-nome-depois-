@@ -1,17 +1,23 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import { StoreProvider, useStore } from './lib/store'
 import { EditorsProvider, useEditors } from './components/editors'
 import { Icon, spring } from './components/ui'
 import { Logo } from './components/Logo'
 import { KaiBuddy } from './components/Kai'
+import { ImportSheet } from './components/ImportSheet'
+import { Meeting } from './components/Meeting'
+import { makeBackup } from './lib/backup'
+import { updateWidget } from './lib/widget'
+import { monthlyReport, prevMonthKey, monthKey } from './lib/monthly'
+import { achievements, OUTFITS } from './lib/wellbeing'
 import { play, setSoundOn } from './lib/sound'
 import { requestNote } from './lib/nav'
 import { applyPairCode, pullSync } from './lib/cloudsync'
 import { syncOutlook, syncIcsUrl } from './lib/integrations'
 import { Onboarding } from './components/Onboarding'
 import { FocusTimer } from './components/FocusTimer'
-import { useReminders } from './lib/reminders'
+import { useReminders, useKaiReminders } from './lib/reminders'
 import Dashboard from './views/Dashboard'
 import Calendar from './views/Calendar'
 import Board from './views/Board'
@@ -20,6 +26,7 @@ import Routines from './views/Routines'
 import Insights from './views/Insights'
 import Assistant from './views/Assistant'
 import Ideas from './views/Ideas'
+import Wellbeing from './views/Wellbeing'
 import Settings, { THEMES } from './views/Settings'
 
 const NAV = [
@@ -29,6 +36,7 @@ const NAV = [
   { id: 'notas', l: 'Notas', i: 'note', k: '4', C: Notes, mob: true },
   { id: 'assistente', l: 'Kai', i: 'spark', k: '5', C: Assistant, mob: false },
   { id: 'ideias', l: 'Ideias', i: 'bulb', k: '6', C: Ideas, mob: false },
+  { id: 'bemestar', l: 'Bem-estar', i: 'heart', k: '0', C: Wellbeing, mob: false },
   { id: 'insights', l: 'Insights', i: 'chart', k: '7', C: Insights, mob: false },
   { id: 'rotinas', l: 'Rotinas', i: 'bolt', k: '8', C: Routines, mob: false },
   { id: 'ajustes', l: 'Ajustes', i: 'gear', k: '9', C: Settings, mob: false },
@@ -36,13 +44,16 @@ const NAV = [
 const LEGACY: Record<string, string> = { painel: 'inicio', planner: 'calendario', agenda: 'calendario' }
 
 function Palette({ open, close, go }: { open: boolean; close: () => void; go: (v: string) => void }) {
-  const { data, setSettings } = useStore(); const { editTask, editEvent, quick } = useEditors()
+  const { data, setSettings, upsertNote } = useStore(); const { editTask, editEvent, quick } = useEditors()
   const [q, setQ] = useState(''), [i, setI] = useState(0)
   const opts = useMemo(() => {
     const base = [
       { l: 'Nova tarefa', h: 'ação', run: () => quick({ kind: 'task' }) },
       { l: 'Novo evento', h: 'ação', run: () => quick({ kind: 'event' }) },
       { l: 'Nova nota', h: 'ação', run: () => quick({ kind: 'note' }) },
+      { l: 'Começar reunião (pauta, cronômetro, anotações)', h: 'ação', run: () => window.dispatchEvent(new Event('kairotec:meeting')) },
+      { l: 'Gerar relatório do mês (até agora)', h: 'ação', run: () => { const r = monthlyReport(data, monthKey(new Date())); upsertNote({ title: r.title + ' (parcial)', icon: '📈', folder: 'Relatórios', body: r.body, tags: ['relatorio'] }); go('notas') } },
+      { l: 'Importar planilha (Excel / CSV / Power BI)', h: 'ação', run: () => window.dispatchEvent(new Event('kairotec:import')) },
       { l: 'Recolher / expandir o menu', h: 'Ctrl+B', run: () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', ctrlKey: true })) },
       { l: 'Próxima aba', h: ']', run: () => window.dispatchEvent(new KeyboardEvent('keydown', { key: ']' })) },
       { l: 'Aba anterior', h: '[', run: () => window.dispatchEvent(new KeyboardEvent('keydown', { key: '[' })) },
@@ -54,7 +65,7 @@ function Palette({ open, close, go }: { open: boolean; close: () => void; go: (v
     ]
     const s = q.toLowerCase()
     return base.filter(o => o.l.toLowerCase().includes(s)).slice(0, 9)
-  }, [q, data, editTask, editEvent, quick, go, setSettings])
+  }, [q, data, editTask, editEvent, quick, go, setSettings, upsertNote])
   useEffect(() => { if (open) { setQ(''); setI(0) } }, [open])
   const pick = (k: number) => { opts[k]?.run(); close() }
   return <AnimatePresence>{open && <motion.div className="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={close}>
@@ -133,7 +144,7 @@ function Shell() {
         if (redoKey ? redo() : undo()) toast(redoKey ? 'Refeito ↷' : 'Desfeito ↶')
         else toast(redoKey ? 'Nada para refazer' : 'Nada para desfazer')
       }
-      if (e.altKey && /^[1-9]$/.test(e.key)) { e.preventDefault(); setView(NAV[Number(e.key) - 1].id) }
+      if (e.altKey && /^[0-9]$/.test(e.key)) { e.preventDefault(); setView((NAV.find(n => n.k === e.key) ?? NAV[0]).id) }
       const tag = (e.target as HTMLElement).tagName
       // trocar de aba pelo teclado: [ e ] (ou Ctrl+PageUp/PageDown)
       const step = (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === '[' || e.key === ']')) ? (e.key === ']' ? 1 : -1)
@@ -150,6 +161,44 @@ function Shell() {
   const overdue = data.tasks.filter(t => t.status !== 'done' && t.due && t.due < new Date().toISOString().slice(0, 10)).length
   const [more, setMore] = useState(false)
   useEffect(() => { setSoundOn(data.settings.sounds !== false) }, [data.settings.sounds])
+  useEffect(() => { document.documentElement.dataset.kaiOutfit = data.settings.kaiOutfit ?? '' }, [data.settings.kaiOutfit])
+  // dias de uso (para as conquistas) + aviso quando destrava roupinha nova
+  useEffect(() => {
+    const t = new Date().toISOString().slice(0, 10), dias = live.current.settings.diasDeUso ?? []
+    if (!dias.includes(t)) replaceAll({ ...live.current, settings: { ...live.current.settings, diasDeUso: [...dias, t].slice(-400) } })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const gotIds = achievements(data).filter(a => a.got).map(a => a.id).join(',')
+  const prevGot = useRef<string | null>(null)
+  useEffect(() => {
+    if (prevGot.current !== null && gotIds.length > prevGot.current.length) {
+      const novo = achievements(live.current).filter(a => a.got && !prevGot.current!.split(',').includes(a.id))[0]
+      if (novo) { play('fanfare'); setParty(p => p + 1); toast(`🏆 Conquista: ${novo.title}! A Kai ganhou ${OUTFITS[novo.outfit]} — vista ela na tela da Kai`) }
+    }
+    prevGot.current = gotIds
+  }, [gotIds]) // eslint-disable-line react-hooks/exhaustive-deps
+  // lembretes da Kai: avisa na hora (tela + som + notificação) e marca como feito
+  const fireReminder = useCallback((l: NonNullable<typeof data.lembretes>[number]) => {
+    const d = live.current
+    replaceAll({ ...d, lembretes: (d.lembretes ?? []).map(x => x.id === l.id ? { ...x, done: true } : x) })
+    play('ding'); navigator.vibrate?.([40, 80, 40]); toast(`🔔 Kai: ${l.texto}`)
+    try { if ('Notification' in window && Notification.permission === 'granted') new Notification('🔔 Kai lembrando', { body: l.texto, icon: '/icon-192.png', tag: l.id }) } catch { /* ignore */ }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useKaiReminders(data, fireReminder)
+  useEffect(() => { updateWidget(data) }, [data])
+  // relatório mensal automático: primeiro acesso do mês → página do mês anterior
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const d = live.current, key = prevMonthKey()
+      if (!d.settings.onboarded || d.settings.ultimoRelatorioMes === key) return
+      const r = monthlyReport(d, key), now = new Date().toISOString()
+      const notes = r.empty ? d.notes : [...d.notes, { id: 'mr' + key, title: r.title, icon: '📈', folder: 'Relatórios', body: r.body, tags: ['relatorio'], updatedAt: now }]
+      replaceAll({ ...d, notes, settings: { ...d.settings, ultimoRelatorioMes: key } })
+      if (!r.empty) { play('chime'); toast(`📈 ${r.title} pronto em Notas → Relatórios`) }
+    }, 6000)
+    return () => clearTimeout(t)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // backup automático: 10 s depois de abrir, uma vez por semana
+  useEffect(() => { const t = setTimeout(() => { makeBackup(live.current).then(b => { if (b) toast('💾 Backup da semana guardado') }).catch(() => {}) }, 10000); return () => clearTimeout(t) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   // festa: concluiu tudo o que vencia hoje → confete
   const [party, setParty] = useState(0)
   const todayKey = new Date().toISOString().slice(0, 10)
@@ -208,6 +257,8 @@ function Shell() {
         {(data.settings.userName || 'K').trim()[0].toUpperCase()}</motion.button>
     </header>
     {view !== 'assistente' && <div className="kai-float"><KaiBuddy size={50} mood={kaiMood.mood} level={data.settings.kaiXp ?? 0} onTap={() => setView('assistente')} /><span className="kai-tip"><span><b>Kai</b> · {kaiMood.tip}</span><small><i className="dot" style={{ background: sync.status === 'error' ? 'var(--bad)' : sync.cloudName || sync.excelName ? 'var(--ok)' : 'var(--faint)' }} />{sync.status === 'error' ? 'Erro ao sincronizar' : sync.cloudName || sync.excelName ? (sync.lastSaved ? `Sincronizado ${sync.lastSaved}` : 'Conectado') : window.kairotecDesktop ? 'Só neste computador' : 'Só neste navegador'}</small></span></div>}
+    <ImportSheet />
+    <Meeting />
     <AnimatePresence>{party > 0 && <Confetti key={party} done={() => setParty(0)} />}</AnimatePresence>
     <AnimatePresence>{more && <motion.div className="sheet-bg" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMore(false)}>
       <motion.div className="sheet" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 380, damping: 34 }}
@@ -250,6 +301,7 @@ const SLIDE = {
   out: (d: number) => ({ opacity: 0, x: d * -20, transition: { duration: .12 } }),
 }
 const MORE = [
+  { id: 'bemestar', l: 'Bem-estar', d: 'Humor e hábitos 🔥', icon: 'heart', bg: 'linear-gradient(135deg, #ffb3c7, #f06a8a)' },
   { id: 'ideias', l: 'Ideias', d: 'Fale e a Kai organiza', icon: 'bulb', bg: 'linear-gradient(135deg, #ffe08a, #f5a623)' },
   { id: 'assistente', l: 'Kai', d: 'Sua assistente que aprende', icon: 'spark', bg: 'linear-gradient(135deg, #c9a7ff, #8a5cf6)' },
   { id: 'insights', l: 'Insights', d: 'Seu BI pessoal', icon: 'chart', bg: 'linear-gradient(135deg, #8fb8ff, #4f7fe8)' },

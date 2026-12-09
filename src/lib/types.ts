@@ -35,7 +35,7 @@ export type PropType = 'text' | 'number' | 'select' | 'date' | 'checkbox'
 export interface Prop { id: string; name: string; type: PropType; options?: { name: string; color: string }[] }
 export type DbView = 'table' | 'board' | 'gallery' | 'list' | 'calendar' | 'timeline'
 export interface DbSchema { props: Prop[]; view: DbView; sort?: { prop: string; dir: 1 | -1 } }
-export interface Settings { theme: string; userName: string; weekStart: 0 | 1; autoExcel: boolean; autoCloud: boolean; onboarded?: boolean; reminders?: boolean; outlookAuto?: boolean; icsUrl?: string; lastOutlookSync?: string; kai?: { frase: string; intent: string }[]; kaiXp?: number; sounds?: boolean; kaiDismissed?: string[] }
+export interface Settings { theme: string; userName: string; weekStart: 0 | 1; autoExcel: boolean; autoCloud: boolean; onboarded?: boolean; reminders?: boolean; outlookAuto?: boolean; icsUrl?: string; lastOutlookSync?: string; kai?: { frase: string; intent: string }[]; kaiXp?: number; sounds?: boolean; kaiDismissed?: string[]; kaiOutfit?: string; diasDeUso?: string[]; ultimoRelatorioMes?: string }
 
 export interface Data {
   version: 1
@@ -43,6 +43,12 @@ export interface Data {
   settings: Settings
   updatedAt: string
   timer?: { taskId: string; start: string; mode: 'livre' | 'pomodoro' }
+  /** lembretes pedidos à Kai ('me lembra de… às 15h') */
+  lembretes?: { id: string; texto: string; at: string; done?: boolean }[]
+  /** diário: humor do dia (1 a 5) e uma frase */
+  diario?: { date: string; mood: 1 | 2 | 3 | 4 | 5; text?: string }[]
+  /** hábitos com sequência (datas em que foi feito) */
+  habitos?: { id: string; name: string; icon: string; days: string[]; archived?: boolean }[]
 }
 
 export const STATUS_LABEL: Record<Status, string> = { todo: 'A fazer', doing: 'Em andamento', review: 'Revisão', done: 'Concluído' }

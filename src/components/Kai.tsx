@@ -29,6 +29,30 @@ const themeStore = {
   sub: (cb: () => void) => { const o = new MutationObserver(cb); o.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); return () => o.disconnect() },
 }
 export const useKaiForm = () => useSyncExternalStore(themeStore.sub, themeStore.get, () => 'kai')
+const outfitStore = {
+  get: () => (typeof document === 'undefined' ? '' : document.documentElement.dataset.kaiOutfit ?? ''),
+  sub: (cb: () => void) => { const o = new MutationObserver(cb); o.observe(document.documentElement, { attributes: true, attributeFilter: ['data-kai-outfit'] }); return () => o.disconnect() },
+}
+const useOutfit = () => useSyncExternalStore(outfitStore.sub, outfitStore.get, () => '')
+
+/** Prévia da Kai com uma roupinha (para o guarda-roupa). */
+export function OutfitPreview({ o }: { o: string }) {
+  return <svg width={40} height={40} viewBox="0 0 64 64" aria-hidden><path d="M32 13c13 0 22 9.5 22 22.5S45.5 57 32 57 10 48.5 10 35.5 19 13 32 13z" fill="var(--kai-body)" /><ellipse cx="25" cy="36" rx="3" ry="4" fill="var(--kai-ink)" /><ellipse cx="39" cy="36" rx="3" ry="4" fill="var(--kai-ink)" /><path d="M28.5 44.5q3.5 3.6 7 0" stroke="var(--kai-ink)" strokeWidth="2.4" fill="none" strokeLinecap="round" /><Outfit o={o} /></svg>
+}
+
+/** Roupinhas ganhas com conquistas (por cima da forma do tema). */
+function Outfit({ o }: { o: string }) {
+  switch (o) {
+    case 'fone': return <g><path d="M13 34 Q13 12 32 12 Q51 12 51 34" stroke="#3b3b4f" strokeWidth="3.4" fill="none" strokeLinecap="round" /><rect x="7" y="30" width="9" height="13" rx="4" fill="#ff8fab" /><rect x="48" y="30" width="9" height="13" rx="4" fill="#ff8fab" /></g>
+    case 'oculos': return <g><path d="M17 33 h12 a1 1 0 0 1 1 1 q-1 7 -7 7 q-6 0 -7 -7 a1 1 0 0 1 1 -1z M35 33 h12 a1 1 0 0 1 1 1 q-1 7 -7 7 q-6 0 -7 -7 a1 1 0 0 1 1 -1z" fill="#1f1f2e" /><path d="M29.5 35 h5" stroke="#1f1f2e" strokeWidth="2" /><path d="M20 35 l4 0" stroke="#fff" strokeOpacity=".5" strokeWidth="1.4" strokeLinecap="round" /></g>
+    case 'festa': return <g transform="rotate(14 40 12)"><path d="M33 17 L40 -4 L47 17 Z" fill="#7fc8ff" /><path d="M35 11 l10 -1 M37 5 l6 -.6" stroke="#fff" strokeWidth="2" /><circle cx="40" cy="-4" r="2.6" fill="#ffd36b" /></g>
+    case 'gravata': return <g><path d="M29 50 L35 50 L33.5 53 L36 60 L32 63 L28 60 L30.5 53 Z" fill="#5b8def" /><path d="M29 50 L32 53 L35 50" fill="#3b6fd0" /></g>
+    case 'coroa': return <g><path d="M19 17 L22 5 L27.5 12 L32 2 L36.5 12 L42 5 L45 17 Z" fill="#ffd36b" stroke="#e0a43a" strokeWidth="1" strokeLinejoin="round" /><circle cx="32" cy="12" r="1.8" fill="#ff6b8b" /><circle cx="24" cy="13" r="1.3" fill="#7fc8ff" /><circle cx="40" cy="13" r="1.3" fill="#7fc8ff" /></g>
+    case 'astronauta': return <g><circle cx="32" cy="35" r="27" fill="#bfe3ff" fillOpacity=".22" stroke="#e8f4ff" strokeWidth="2.4" /><path d="M14 22 q4 -8 12 -10" stroke="#fff" strokeOpacity=".75" strokeWidth="2.4" fill="none" strokeLinecap="round" /></g>
+    case 'flor': return <g transform="translate(46 20)">{[0, 72, 144, 216, 288].map(a => <circle key={a} cx={Math.cos(a * Math.PI / 180) * 3.6} cy={Math.sin(a * Math.PI / 180) * 3.6} r="3" fill="#fff" />)}<circle r="2.4" fill="#ffd36b" /></g>
+    default: return null
+  }
+}
 
 /** Corpo da Kai em cada tema. */
 function Body({ form }: { form: string }) {
@@ -70,7 +94,7 @@ const HAS_OWN_TOP = new Set(['cafe', 'nuvem', 'morango', 'abobora', 'bruxinha', 
 
 export function KaiFace({ size = 48, mood = 'idle', look = { x: 0, y: 0 }, level = 0, form: forced }: { size?: number; mood?: Mood; look?: { x: number; y: number }; level?: number; form?: string }) {
   const lv = kaiLevel(level).n
-  const themeForm = useKaiForm(), form = forced ?? themeForm
+  const themeForm = useKaiForm(), form = forced ?? themeForm, outfit = useOutfit()
   const [blink, setBlink] = useState(false)
   useEffect(() => {
     if (mood !== 'idle' && mood !== 'think') return
@@ -103,6 +127,7 @@ export function KaiFace({ size = 48, mood = 'idle', look = { x: 0, y: 0 }, level
         : mood === 'wow' ? <ellipse cx="32" cy="47" rx="2.6" ry="3.2" fill="var(--kai-ink)" />
           : <path d="M28.5 44.5q3.5 3.6 7 0" stroke="var(--kai-ink)" strokeWidth="2.4" fill="none" strokeLinecap="round" />}
     <Extra form={form} />
+    {outfit && outfit !== 'nenhuma' && <Outfit o={outfit} />}
     {lv >= 6 && <path d="M12 30 Q4 46 10 58 L20 50 Z M52 30 Q60 46 54 58 L44 50 Z" fill="var(--kai-star)" opacity=".55" />}
     {lv >= 2 && lv < 5 && <g transform="translate(46 17) rotate(20)"><path d="M0 0 l-6 -4 v8z M0 0 l6 -4 v8z" fill="var(--kai-cheek)" /><circle r="1.8" fill="#fff" opacity=".8" /></g>}
     {lv >= 3 && <path d="M15 49 Q32 58 49 49 L49 53 Q32 62 15 53 Z" fill="var(--kai-cheek)" opacity=".9" />}

@@ -5,11 +5,12 @@ import { play } from '../lib/sound'
 import { Btn, Card, Icon, Page, spring } from '../components/ui'
 import { applyActions, describe, type Action } from '../lib/ai'
 import { Receipt } from '../components/Receipt'
-import { KaiFace, kaiLevel, KAI_LEVELS, type Mood } from '../components/Kai'
+import { KaiFace, kaiLevel, KAI_LEVELS, OutfitPreview, type Mood } from '../components/Kai'
+import { achievements, OUTFITS } from '../lib/wellbeing'
 import { brainSize, routineHints, INTENTS, kai, norm, runIntent, type KaiReply } from '../lib/kai'
 
 type Msg = { role: 'user' | 'assistant'; content: string; acoes?: Action[]; applied?: boolean; sugestoes?: KaiReply['sugestoes']; pergunta?: string }
-const CHIPS = ['O que tenho hoje?', 'Por onde eu começo?', 'O que está atrasado?', 'Planeja minha semana', 'Resumo pro gestor', 'Como estou indo?']
+const CHIPS = ['Me lembra de beber água em 1 hora', 'O que tenho hoje?', 'Por onde eu começo?', 'O que está atrasado?', 'Planeja minha semana', 'Resumo pro gestor', 'Como estou indo?']
 
 /** Kai: assistente por regras que aprende com você e evolui com o uso. */
 export default function Assistant() {
@@ -28,6 +29,7 @@ export default function Assistant() {
   const taught = data.settings.kai ?? []
   const xp = data.settings.kaiXp ?? 0
   const lv = kaiLevel(xp)
+  const achs = achievements(data)
 
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }) }, [msgs, typing])
 
@@ -42,6 +44,7 @@ export default function Assistant() {
   const answer = (r: KaiReply, pergunta: string) => {
     if (r.tema) setSettings({ theme: r.tema })
     if (r.recibo) setTimeout(() => setRc(true), 600)
+    if (r.intent === 'reuniao') setTimeout(() => window.dispatchEvent(new CustomEvent('kairotec:meeting', { detail: { title: r.reuniao } })), 600)
     setTyping(true); setMood('think')
     setTimeout(() => { setTyping(false); setMood(r.naoEntendi ? 'wow' : 'happy'); push({ role: 'assistant', content: r.texto, acoes: r.acoes, sugestoes: r.sugestoes, pergunta }) }, 320)
   }
@@ -74,6 +77,7 @@ export default function Assistant() {
     const chosen = m.acoes.filter((_, i) => checked[`${mi}:${i}`] !== false)
     if (!chosen.length) return
     replaceAll({ ...applyActions(data, chosen), settings: { ...data.settings, kaiXp: xp + 3 } })
+    if (chosen.some(a => a.tipo === 'lembrete') && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {})
     if (kaiLevel(xp + 3).n > lv.n) toast(`🎉 A Kai subiu para o nível ${lv.n + 1}!`)
     setMsgs(all => all.map((x, i) => i === mi ? { ...x, applied: true } : x))
     setMood('happy'); navigator.vibrate?.(15)
@@ -113,6 +117,11 @@ export default function Assistant() {
       </div>
 
       <div className="ai-side">
+        {(data.lembretes ?? []).some(l => !l.done) && <Card title="🔔 Próximos lembretes" sub={`${(data.lembretes ?? []).filter(l => !l.done).length}`}>
+          <div className="ai-learned">{[...(data.lembretes ?? [])].filter(l => !l.done).sort((a, b) => a.at.localeCompare(b.at)).map(l => <div key={l.id} className="list-row">
+            <span style={{ flex: 1 }}>{l.texto}<br /><small className="muted">{new Date(l.at).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</small></span>
+            <button className="btn ghost icon sm" title="Cancelar lembrete" onClick={() => replaceAll({ ...data, lembretes: (data.lembretes ?? []).filter(x => x.id !== l.id) })}><Icon n="x" s={14} /></button></div>)}</div>
+        </Card>}
         {hints.length > 0 && <Card title="A Kai percebeu 💡" sub="rotinas">
           <div className="kai-hints">{hints.map(h => <motion.div key={h.key} className="kai-hint" layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
             <span>Toda <b>{WDN[h.weekday]}</b> você faz <b>“{h.title}”</b> ({h.count}x). Quer que vire tarefa que se repete sozinha?</span>
@@ -130,6 +139,15 @@ export default function Assistant() {
             </div>
           </div>
           <div className="muted" style={{ fontSize: 12.5, marginTop: 10 }}>Ela ganha XP a cada conversa (+1), ação feita (+3) e frase aprendida (+5). A cada nível, um acessório novo: {KAI_LEVELS.slice(1).map(l => l.item).join(', ')}.</div>
+        </Card>
+        <Card title="👗 Guarda-roupa da Kai" sub={`${achs.filter(a => a.got).length}/${achs.length} conquistas`}>
+          <div className="kai-ward">
+            <button className={`kai-outfit ${!data.settings.kaiOutfit || data.settings.kaiOutfit === 'nenhuma' ? 'on' : ''}`} onClick={() => setSettings({ kaiOutfit: 'nenhuma' })}><span className="ko-face"><OutfitPreview o="nenhuma" /></span><small>Sem roupa</small></button>
+            {achs.map(a => <button key={a.id} disabled={!a.got} title={a.got ? OUTFITS[a.outfit] : `${a.desc} (${a.progress})`} className={`kai-outfit ${data.settings.kaiOutfit === a.outfit ? 'on' : ''} ${a.got ? '' : 'locked'}`}
+              onClick={() => { setSettings({ kaiOutfit: a.outfit }); play('pop') }}>
+              <span className="ko-face">{a.got ? <OutfitPreview o={a.outfit} /> : <span className="ko-lock">🔒</span>}</span>
+              <small>{a.got ? OUTFITS[a.outfit].replace(/ \S+$/, '') : a.progress}</small><i>{a.icon} {a.title}</i></button>)}
+          </div>
         </Card>
         <Card title="Como a Kai aprende" sub="regras + aprendizado de máquina">
           <div className="ai-steps"><p className="muted">Ela reconhece o pedido pelas palavras (“adia”, “cria”, “atrasado”…), entende datas e nomes de tarefas e propõe a ação. Nada muda sem você confirmar.</p>
