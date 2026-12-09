@@ -1,6 +1,6 @@
 import { eventsOn } from './recur'
 import ExcelJS from 'exceljs'
-import type { Data } from './types'
+import type { Data, Task } from './types'
 import { STATUS_LABEL, PRIORITY_LABEL } from './types'
 import { MONTHS, WD, iso, monthGrid, parse, today } from './date'
 import { metrics } from './metrics'
@@ -140,4 +140,30 @@ export async function buildWorkbook(d: Data): Promise<Blob> {
     row.getCell(1).font = { name: FONT, size: 10, bold: true }
   })
   return new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+}
+
+/**
+ * Edições feitas NO EXCEL voltam para o app (aba "Tarefas"): status, prazo, prioridade, horas e tarefas novas.
+ * Liga a linha à tarefa pelo título. Devolve quantas mudaram.
+ */
+export async function applyExcelEdits(d: Data, bytes: Uint8Array): Promise<{ data: Data; changed: number }> {
+  const wb = new ExcelJS.Workbook(); await wb.xlsx.load(bytes.buffer as ArrayBuffer)
+  const ws = wb.getWorksheet('Tarefas'); if (!ws) return { data: d, changed: 0 }
+  const S: Record<string, Task['status']> = Object.fromEntries(Object.entries(STATUS_LABEL).map(([k, v]) => [v.toLowerCase(), k as Task['status']]))
+  const P: Record<string, Task['priority']> = Object.fromEntries(Object.entries(PRIORITY_LABEL).map(([k, v]) => [v.toLowerCase(), k as Task['priority']]))
+  const isoOf = (v: unknown) => v instanceof Date ? v.toISOString().slice(0, 10) : typeof v === 'string' && /^\d{2}\/\d{2}\/\d{4}$/.test(v) ? v.split('/').reverse().join('-') : undefined
+  const byTitle = new Map(d.tasks.map(t => [t.title.trim().toLowerCase(), t]))
+  let tasks = [...d.tasks], changed = 0
+  ws.eachRow((row, n) => {
+    if (n < 5) return
+    const v = row.values as unknown[]; const title = String(v[1] ?? '').trim(); if (!title) return
+    const st = S[String(v[3] ?? '').toLowerCase()], pr = P[String(v[4] ?? '').toLowerCase()], due = isoOf(v[6]), h = typeof v[8] === 'number' ? v[8] : undefined
+    const t = byTitle.get(title.toLowerCase())
+    if (!t) { tasks.push({ id: 'xl' + Math.random().toString(36).slice(2, 9), title, status: st ?? 'todo', priority: pr ?? 'media', due, estimate: h, tags: ['excel'], createdAt: new Date().toISOString(), ...(st === 'done' ? { doneAt: new Date().toISOString().slice(0, 10) } : {}) }); changed++; return }
+    const upd: Task = { ...t, ...(st ? { status: st } : {}), ...(pr ? { priority: pr } : {}), ...(due !== undefined ? { due } : {}), ...(h !== undefined ? { estimate: h } : {}) }
+    if (st === 'done' && !t.doneAt) upd.doneAt = new Date().toISOString().slice(0, 10)
+    if (st && st !== 'done') upd.doneAt = undefined
+    if (JSON.stringify(upd) !== JSON.stringify(t)) { tasks = tasks.map(x => x.id === t.id ? upd : x); changed++ }
+  })
+  return { data: changed ? { ...d, tasks, updatedAt: new Date().toISOString() } : d, changed }
 }

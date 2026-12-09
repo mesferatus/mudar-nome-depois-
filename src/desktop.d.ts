@@ -11,6 +11,6 @@ interface Window {
     backupDir: () => Promise<string>
     open: (target: string) => Promise<{ ok: boolean; error?: string }>
     pathOf: (file: File) => string
-    fetch: (req: { url: string; method?: string; headers?: Record<string, string>; body?: string }) => Promise<{ ok: boolean; status: number; text: string }>
+    fetch: (req: { url: string; method?: string; headers?: Record<string, string>; body?: string; bodyBase64?: string; wantBase64?: boolean }) => Promise<{ ok: boolean; status: number; text: string; base64?: string }>
   }
 }

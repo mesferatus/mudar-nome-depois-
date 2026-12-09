@@ -12,12 +12,14 @@ export interface Task {
   repeat?: Repeat
   checklist?: { id: string; text: string; done: boolean }[]
   timeLog?: { start: string; end: string }[]
+  /** lista compartilhada ao vivo (id do Gist) */
+  shareId?: string
 }
 export interface CalEvent {
   id: string; title: string; date: string; start: string; end: string
   projectId?: string; location?: string; color?: string
   repeat?: Repeat; until?: string
-  source?: 'outlook' | 'ics'; extId?: string
+  source?: 'outlook' | 'ics' | 'google'; extId?: string
 }
 export interface Note {
   id: string; title: string; body: string; folder: string; tags: string[]; updatedAt: string; pinned?: boolean
@@ -35,7 +37,7 @@ export type PropType = 'text' | 'number' | 'select' | 'date' | 'checkbox'
 export interface Prop { id: string; name: string; type: PropType; options?: { name: string; color: string }[] }
 export type DbView = 'table' | 'board' | 'gallery' | 'list' | 'calendar' | 'timeline'
 export interface DbSchema { props: Prop[]; view: DbView; sort?: { prop: string; dir: 1 | -1 } }
-export interface Settings { theme: string; userName: string; weekStart: 0 | 1; autoExcel: boolean; autoCloud: boolean; onboarded?: boolean; reminders?: boolean; outlookAuto?: boolean; icsUrl?: string; lastOutlookSync?: string; kai?: { frase: string; intent: string }[]; kaiXp?: number; sounds?: boolean; kaiDismissed?: string[]; kaiOutfit?: string; diasDeUso?: string[]; ultimoRelatorioMes?: string; ultimaRevisao?: string; tourKai?: boolean; kaiAuto?: { frase: string; intent: string }[]; kaiStats?: { ok: number; erro: number }; limites?: Record<string, number>; kaiVoz?: 'off' | 'navegador' | 'elevenlabs'; kaiVozId?: string; kaiHist?: { d: string; a: number }[] }
+export interface Settings { theme: string; userName: string; weekStart: 0 | 1; autoExcel: boolean; autoCloud: boolean; onboarded?: boolean; reminders?: boolean; outlookAuto?: boolean; icsUrl?: string; lastOutlookSync?: string; kai?: { frase: string; intent: string }[]; kaiXp?: number; sounds?: boolean; kaiDismissed?: string[]; kaiOutfit?: string; diasDeUso?: string[]; ultimoRelatorioMes?: string; ultimaRevisao?: string; tourKai?: boolean; kaiAuto?: { frase: string; intent: string }[]; kaiStats?: { ok: number; erro: number }; limites?: Record<string, number>; kaiVoz?: 'off' | 'navegador' | 'elevenlabs'; kaiVozId?: string; kaiHist?: { d: string; a: number }[]; msOutlook?: boolean; msExcel?: boolean; listas?: string[]; googleIcs?: string }
 
 export interface Data {
   version: 1

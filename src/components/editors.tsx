@@ -1,4 +1,6 @@
 import { shareList } from '../lib/life'
+import { canShareLive, createShared, shareUrl, stopShared } from '../lib/sharelist'
+const WEB = (import.meta.env.VITE_WEB_URL as string | undefined) ?? `${location.origin}${import.meta.env.BASE_URL}`
 import { hoursOf } from '../lib/recur'
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import { useStore, uid } from '../lib/store'
@@ -36,7 +38,7 @@ function ProjectSelect({ value, onChange }: { value?: string; onChange: (v?: str
 }
 
 function TaskModal({ t, close }: { t: Partial<Task> | null; close: () => void }) {
-  const { upsertTask, removeTask, toast, startTimer } = useStore()
+  const { upsertTask, removeTask, toast, startTimer, data } = useStore()
   const [f, setF] = useState<Partial<Task>>({})
   const [last, setLast] = useState<Partial<Task> | null>(null)
   if (t !== last) { setLast(t); setF(t ?? {}) }
@@ -61,7 +63,18 @@ function TaskModal({ t, close }: { t: Partial<Task> | null; close: () => void })
       <div className="row wrap" style={{ gap: 6 }}>{([undefined, 'diaria', 'semanal', 'mensal'] as (Repeat | undefined)[]).map(r =>
         <button key={r ?? 'none'} type="button" className={`chip ${f.repeat === r ? 'on' : ''}`} onClick={() => s({ repeat: r })}>{r ? REPEAT_LABEL[r] : 'Não repete'}</button>)}</div></div>
     <div className="field"><label className="row" style={{ justifyContent: 'space-between' }}><span>Checklist {f.checklist?.length ? `· ${f.checklist.filter(c => c.done).length}/${f.checklist.length}` : ''}</span>
-      {!!f.checklist?.length && <button type="button" className="btn ghost sm" onClick={async () => { const r = await shareList(f.title || 'Lista', f.checklist!); if (r === 'copied') toast('Lista copiada — cole no WhatsApp/Teams 📋') }}>📤 Compartilhar</button>}</label>
+      {!!f.checklist?.length && <span className="row" style={{ gap: 4 }}>
+        <button type="button" className="btn ghost sm" onClick={async () => { const r = await shareList(f.title || 'Lista', f.checklist!); if (r === 'copied') toast('Lista copiada — cole no WhatsApp/Teams 📋') }}>📤 Texto</button>
+        <button type="button" className="btn ghost sm" title="Link que se atualiza sozinho" onClick={async () => {
+          if (!canShareLive()) { toast('Para link ao vivo, ligue a sincronização em Ajustes → Conexões'); return }
+          try {
+            let id = f.shareId
+            if (!id) { id = await createShared({ ...(f as Task), title: f.title || 'Lista' }, data.settings.userName?.split(' ')[0]); s({ shareId: id }); if (f.id) upsertTask({ id: f.id, shareId: id }) }
+            const url = shareUrl(WEB, id); try { if (navigator.share) await navigator.share({ title: f.title, url }); else { await navigator.clipboard.writeText(url); toast('Link ao vivo copiado 🔗 — a lista atualiza sozinha') } } catch { /* cancelou */ }
+          } catch (e) { toast((e as Error).message) }
+        }}>{f.shareId ? '🟢 Ao vivo' : '🔗 Ao vivo'}</button>
+        {f.shareId && <button type="button" className="btn ghost sm icon" title="Parar de compartilhar" onClick={() => { stopShared(f.shareId!); s({ shareId: undefined }); if (f.id) upsertTask({ id: f.id, shareId: undefined }); toast('Link desativado') }}><Icon n="x" s={12} /></button>}
+      </span>}</label>
       <div className="checklist">
         {(f.checklist ?? []).map(c => <div key={c.id} className="ck">
           <input type="checkbox" checked={c.done} onChange={e => s({ checklist: f.checklist!.map(x => x.id === c.id ? { ...x, done: e.target.checked } : x) })} />

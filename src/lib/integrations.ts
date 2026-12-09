@@ -17,7 +17,7 @@ export async function syncOutlook(d: Data): Promise<{ data?: Data; count?: numbe
 const hash = (s: string) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36) }
 
 /** Assina um link de calendário (.ics) — Outlook "Publicar calendário", Google, etc. */
-export async function syncIcsUrl(d: Data, url: string): Promise<{ data?: Data; count?: number; error?: string }> {
+export async function syncIcsUrl(d: Data, url: string, source: 'ics' | 'google' = 'ics'): Promise<{ data?: Data; count?: number; error?: string }> {
   const u = url.trim().replace(/^webcal:\/\//i, 'https://')
   if (!/^https:\/\//i.test(u)) return { error: 'O link precisa começar com https:// ou webcal://' }
   let text: string
@@ -26,8 +26,8 @@ export async function syncIcsUrl(d: Data, url: string): Promise<{ data?: Data; c
     if (!r.ok) return { error: `O link respondeu ${r.status}` }
     text = r.text
   } catch { return { error: 'Não consegui baixar o link (no navegador, alguns links só funcionam no app de desktop).' } }
-  const fresh: CalEvent[] = parseIcs(text).map(e => ({ ...e, id: `ics-${hash(e.title + e.date + e.start)}`, source: 'ics' as const }))
-  return { data: mergeOutlook(d, fresh, 'ics'), count: fresh.length }
+  const fresh: CalEvent[] = parseIcs(text).map(e => ({ ...e, id: `${source}-${hash(e.title + e.date + e.start)}`, source }))
+  return { data: mergeOutlook(d, fresh, source), count: fresh.length }
 }
 
 /** Traz páginas e bancos do Notion pela API (token de integração). Só no app de desktop. */

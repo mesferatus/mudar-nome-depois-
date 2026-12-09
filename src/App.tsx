@@ -12,6 +12,8 @@ import { updateWidget } from './lib/widget'
 import { monthlyReport, prevMonthKey, monthKey } from './lib/monthly'
 import { achievements, OUTFITS } from './lib/wellbeing'
 import { season, weeklyReview } from './lib/life'
+import { updateShared } from './lib/sharelist'
+import { msConnected, msPullExcel, msSyncCalendar, msUploadExcel } from './lib/msgraph'
 import { PullRefresh } from './components/PullRefresh'
 import { Tour } from './components/Tour'
 import { APK_URL, apkUpdateAvailable, onBackButton } from './lib/native'
@@ -112,7 +114,10 @@ function Shell() {
   // Outlook (a cada 15 min) e link .ics (a cada 30 min), sozinhos
   useEffect(() => {
     const outlook = () => { if (live.current.settings.outlookAuto) syncOutlook(live.current).then(r => { if (r.data) replaceAll(r.data) }) }
-    const ics = () => { const u = live.current.settings.icsUrl; if (u) syncIcsUrl(live.current, u).then(r => { if (r.data) replaceAll(r.data) }) }
+    const ics = () => {
+      const u = live.current.settings.icsUrl; if (u) syncIcsUrl(live.current, u).then(r => { if (r.data) replaceAll(r.data) })
+      const g = live.current.settings.googleIcs; if (g) setTimeout(() => syncIcsUrl(live.current, g, 'google').then(r => { if (r.data) replaceAll(r.data) }), 3000)
+    }
     const t1 = setTimeout(() => { outlook(); ics() }, 4000)
     const i1 = setInterval(outlook, 15 * 60000), i2 = setInterval(ics, 30 * 60000)
     return () => { clearTimeout(t1); clearInterval(i1); clearInterval(i2) }
@@ -240,6 +245,30 @@ function Shell() {
     }, 9000)
     return () => clearTimeout(t)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // conta Microsoft: agenda a cada 15 min; Excel no OneDrive sobe 1 min depois de cada mudança e as edições de lá voltam a cada 5 min
+  useEffect(() => {
+    let stop = false
+    const cal = async () => { const d = live.current; if (stop || !d.settings.msOutlook || !msConnected()) return; try { const r = await msSyncCalendar(d); replaceAll({ ...live.current, events: r.data.events, settings: { ...live.current.settings, lastOutlookSync: r.data.settings.lastOutlookSync } }) } catch { /* tenta de novo depois */ } }
+    const pullX = async () => {
+      const d = live.current; if (stop || !d.settings.msExcel || !msConnected()) return
+      try { const b = await msPullExcel(); if (!b) return; const { applyExcelEdits } = await import('./lib/excel'); const r = await applyExcelEdits(live.current, b); if (r.changed) { replaceAll(r.data); toast(`📊 ${r.changed} ${r.changed === 1 ? 'mudança' : 'mudanças'} do Excel aplicadas`) } } catch { /* ignore */ }
+    }
+    const t = setTimeout(() => { cal(); pullX() }, 5000), i1 = setInterval(cal, 15 * 60000), i2 = setInterval(pullX, 5 * 60000)
+    return () => { stop = true; clearTimeout(t); clearInterval(i1); clearInterval(i2) }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // listas compartilhadas ao vivo: quando o checklist muda, atualiza o link (5 s depois)
+  const shareSig = data.tasks.filter(t => t.shareId).map(t => t.shareId + JSON.stringify(t.checklist) + t.title).join('|')
+  useEffect(() => {
+    if (!shareSig) return
+    const t = setTimeout(() => { live.current.tasks.filter(x => x.shareId).forEach(x => updateShared(x.shareId!, x, live.current.settings.userName?.split(' ')[0]).catch(() => {})) }, 5000)
+    return () => clearTimeout(t)
+  }, [shareSig])
+  const xlTimer = useRef<ReturnType<typeof setTimeout>>()
+  useEffect(() => {
+    if (!data.settings.msExcel || !msConnected()) return
+    clearTimeout(xlTimer.current)
+    xlTimer.current = setTimeout(async () => { try { const { buildWorkbook } = await import('./lib/excel'); await msUploadExcel(await buildWorkbook(live.current)) } catch { /* ignore */ } }, 60000)
+  }, [data.tasks, data.events, data.notes, data.settings.msExcel])
   // backup automático: 10 s depois de abrir, uma vez por semana
   useEffect(() => { const t = setTimeout(() => { makeBackup(live.current).then(b => { if (b) toast('💾 Backup da semana guardado') }).catch(() => {}) }, 10000); return () => clearTimeout(t) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   // festa: concluiu tudo o que vencia hoje → confete

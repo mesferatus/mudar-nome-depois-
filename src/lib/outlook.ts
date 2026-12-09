@@ -16,7 +16,7 @@ export function fromOutlook(items: OutlookItem[]): CalEvent[] {
 }
 
 /** Troca os eventos vindos do Outlook pelo retrato atual (mantém os seus e respeita projeto/edições locais). */
-export function mergeOutlook(d: Data, fresh: CalEvent[], source: 'outlook' | 'ics' = 'outlook'): Data {
+export function mergeOutlook(d: Data, fresh: CalEvent[], source: 'outlook' | 'ics' | 'google' = 'outlook'): Data {
   const old = new Map(d.events.filter(e => e.source === source).map(e => [e.id, e]))
   const merged = fresh.map(e => { const o = old.get(e.id); return o ? { ...e, projectId: o.projectId, color: o.color } : e })
   return { ...d, events: [...d.events.filter(e => e.source !== source), ...merged] }
