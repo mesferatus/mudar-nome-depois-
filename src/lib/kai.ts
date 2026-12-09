@@ -237,7 +237,7 @@ export const INTENTS: Intent[] = [
     } },
   { id: 'tema', label: 'Trocar o tema', exemplo: 'muda o tema para morango', regras: [/\b(tema|cor do app|visual)\b/],
     run: ({ n }) => {
-      const T: Record<string, string> = { cafe: 'cafe', vinho: 'vinho', oliva: 'oliva', noite: 'noite', creme: 'creme', morango: 'morango', nuvem: 'nuvem', jardim: 'jardim', lavanda: 'lavanda', bruxinha: 'bruxinha', gotico: 'gotico', abobora: 'abobora' }
+      const T: Record<string, string> = { cafe: 'cafe', vinho: 'vinho', oliva: 'oliva', noite: 'noite', creme: 'creme', morango: 'morango', nuvem: 'nuvem', jardim: 'jardim', lavanda: 'lavanda', bruxinha: 'bruxinha', gotico: 'gotico', abobora: 'abobora', menta: 'menta', oceano: 'oceano', sakura: 'sakura' }
       const t = Object.keys(T).find(k => n.includes(k))
       return t ? { acoes: [], tema: T[t], texto: `Prontinho, tema ${t} ✨` } : { acoes: [], texto: `Qual tema? ${Object.keys(T).join(', ')}.` }
     } },

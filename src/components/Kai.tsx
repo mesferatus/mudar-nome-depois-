@@ -99,11 +99,14 @@ function Extra({ form, back }: { form: string; back?: boolean }) {
     case 'vinho': return <g><ellipse cx="30" cy="15" rx="15" ry="5.5" transform="rotate(-8 30 15)" fill={acc} /><rect x="29" y="6.5" width="2.4" height="4" rx="1.2" fill={acc} /></g>
     case 'noite': return <g><path d="M14 22 Q20 4 40 8 Q54 12 56 26 Q50 16 34 17 Q22 18 14 22Z" fill={acc} /><circle cx="56" cy="27" r="3.6" fill="#fff" /><path d="M14 22 Q32 14 50 20" stroke="#fff" strokeOpacity=".7" strokeWidth="3" fill="none" strokeLinecap="round" /></g>
     case 'oliva': return <g><path d="M32 14 V7" stroke="#6b8f3a" strokeWidth="2.4" strokeLinecap="round" /><path d="M32 9 q-9 -6 -11 1 q7 3 11 -1z M32 8 q8 -7 11 0 q-6 4 -11 0z" fill="#8fbf5a" /></g>
+    case 'menta': return <g><path d="M32 15 C26 6 18 8 17 14 C23 16 28 16 32 15Z" fill="#5fc4a3" /><path d="M32 15 C38 5 47 7 48 13 C42 16 36 16 32 15Z" fill="#7fd6bd" /><path d="M32 15 V9" stroke="#2f9e83" strokeWidth="2" strokeLinecap="round" /></g>
+    case 'oceano': return <g><path d="M24 15 l3 -9 3 6 2 -8 2 8 3 -6 3 9z" fill="#ffd6a5" stroke="#f0a36b" strokeWidth=".8" strokeLinejoin="round" />{[[12, 22, 2.4], [8, 30, 1.6], [54, 24, 2]].map(([x, y, r], i) => <motion.circle key={i} cx={x} cy={y} r={r} fill="none" stroke="#bff4fb" strokeWidth="1" animate={{ y: [0, -6, 0], opacity: [.3, .9, .3] }} transition={{ repeat: Infinity, duration: 2.6, delay: i * .5 }} />)}</g>
+    case 'sakura': return <g>{[[20, 15, 1], [44, 14, 1.1], [32, 9, .9]].map(([x, y, k], i) => <g key={i} transform={`translate(${x} ${y}) scale(${k})`}>{[0, 72, 144, 216, 288].map(a => <ellipse key={a} cx={Math.cos(a * Math.PI / 180) * 3} cy={Math.sin(a * Math.PI / 180) * 3} rx="2.6" ry="2" transform={`rotate(${a} ${Math.cos(a * Math.PI / 180) * 3} ${Math.sin(a * Math.PI / 180) * 3})`} fill="#ffc2dd" />)}<circle r="1.4" fill="#ff7fae" /></g>)}</g>
     case 'creme': return <g transform="translate(32 14)"><path d="M0 0 L-9 -6 V6Z M0 0 L9 -6 V6Z" fill="var(--kai-cheek)" /><circle r="2.6" fill="var(--kai-cheek)" stroke="#fff" strokeOpacity=".6" /></g>
     default: return null
   }
 }
-const HAS_OWN_TOP = new Set(['cafe', 'nuvem', 'morango', 'abobora', 'bruxinha', 'jardim', 'vinho', 'noite', 'oliva', 'creme', 'gotico', 'lavanda'])
+const HAS_OWN_TOP = new Set(['cafe', 'nuvem', 'morango', 'abobora', 'bruxinha', 'jardim', 'vinho', 'noite', 'oliva', 'creme', 'gotico', 'lavanda', 'menta', 'oceano', 'sakura'])
 
 export function KaiFace({ size = 48, mood = 'idle', look = { x: 0, y: 0 }, level = 0, form: forced, act }: { size?: number; mood?: Mood; look?: { x: number; y: number }; level?: number; form?: string; act?: KaiAct }) {
   const lv = kaiLevel(level).n
@@ -229,6 +232,8 @@ export function KaiBuddy({ size = 44, onTap, label = 'Falar com a Kai', mood: fo
         else if (form === 'morango' || form === 'jardim') { emit('heart', 3, 22); await ctrl.start({ y: [0, -10, 0, -6, 0], scale: [1, 1.06, 1], transition: { duration: .8 } }) }
         else if (form === 'bruxinha') { emit('star', 8, 40); await ctrl.start({ rotate: [0, 360], y: [0, -12, 0], transition: { duration: 1 } }) }
         else if (form === 'cafe' || form === 'creme') await ctrl.start({ rotate: [0, 6, -6, 4, 0], scaleY: [1, .94, 1.04, 1], transition: { duration: 1.6 } })
+        else if (form === 'oceano') { emit('smoke', 4, 24); await ctrl.start({ x: [0, -6, 6, -4, 0], y: [0, -6, -2, -6, 0], transition: { duration: 2.2, ease: 'easeInOut' } }) }
+        else if (form === 'sakura' || form === 'menta') { emit('heart', 2, 18); await ctrl.start({ rotate: [0, -8, 8, 0], y: [0, -8, 0], transition: { duration: 1.2 } }) }
         else if (form === 'noite') { emit('star', 5, 30); await ctrl.start({ y: [0, -4, 0], transition: { duration: 1.8 } }) }
         else await ctrl.start({ y: [0, -12, 0], rotate: [0, 10, 0], transition: { duration: .9 } })
       }

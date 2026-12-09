@@ -28,6 +28,8 @@ export function listen(onText: (finalText: string, interim: string) => void, onE
   if (native()) return listenNative(onText, onEnd)
   const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
   if (!SR) { onEnd('sem-suporte'); return () => {} }
+  // no PC o ditado do navegador manda o áudio para o servidor do Chrome/Edge: sem internet não funciona
+  if (!navigator.onLine) { onEnd('offline'); return () => {} }
   const r = new SR()
   r.lang = 'pt-BR'; r.continuous = true; r.interimResults = true
   let stopped = false
@@ -36,8 +38,18 @@ export function listen(onText: (finalText: string, interim: string) => void, onE
     for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += t; else inter += t }
     onText(fin, inter)
   }
-  r.onerror = (e: any) => { if (e.error !== 'no-speech' && e.error !== 'aborted') { stopped = true; onEnd(e.error === 'not-allowed' ? 'permissao' : e.error) } }
+  r.onerror = (e: any) => { if (e.error !== 'no-speech' && e.error !== 'aborted') { stopped = true; onEnd(e.error === 'not-allowed' ? 'permissao' : e.error === 'network' ? 'offline' : e.error) } }
   r.onend = () => { if (!stopped) { try { r.start() } catch { onEnd() } } } // continua ouvindo até você parar
   r.start()
   return () => { stopped = true; try { r.stop() } catch { /* ignore */ } onEnd() }
+}
+
+/** Mensagem clara para cada problema do ditado. */
+export function voiceError(err?: string): string | undefined {
+  if (!err) return
+  if (err === 'permissao') return '🎤 Libere o microfone para o Kairotec (ícone de cadeado na barra de endereço ou nas configurações do app).'
+  if (err === 'offline') return '📡 O ditado do PC precisa de internet. Sem rede, use o Win+H do Windows ou o 🎤 do teclado do celular.'
+  if (err === 'sem-suporte') return 'Este navegador não tem ditado. Use o Chrome ou o Edge, ou o 🎤 do teclado do celular.'
+  if (err === 'audio-capture') return '🎤 Nenhum microfone encontrado.'
+  return 'O ditado parou — toque de novo.'
 }

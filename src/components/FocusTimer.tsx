@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useStore } from '../lib/store'
 import { Icon, spring } from './ui'
+import { ambient, type Ambient } from '../lib/sound'
 
 const POMO = 25 * 60
 
@@ -12,6 +13,9 @@ export function FocusTimer() {
   const task = data.tasks.find(x => x.id === t?.taskId)
   const [now, setNow] = useState(Date.now())
   const warned = useRef<string>()
+  const [amb, setAmb] = useState<Ambient | null>(() => { try { return (localStorage.getItem('kairotec:amb') as Ambient) || null } catch { return null } })
+  useEffect(() => { try { localStorage.setItem('kairotec:amb', amb ?? '') } catch { /* ignore */ } }, [amb])
+  useEffect(() => { if (!t || !amb) return; const stop = ambient(amb); return stop }, [t, amb])
   useEffect(() => { if (!t) return; const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i) }, [t])
   const el = t ? Math.max(0, Math.floor((now - new Date(t.start).getTime()) / 1000)) : 0
   const pomo = t?.mode === 'pomodoro', left = POMO - el
@@ -28,6 +32,8 @@ export function FocusTimer() {
       {pomo && <circle cx="18" cy="18" r="15" fill="none" stroke="var(--accent)" strokeWidth="4" strokeLinecap="round" strokeDasharray={`${pct * 94.2} 94.2`} transform="rotate(-90 18 18)" />}
       {!pomo && <motion.circle cx="18" cy="18" r="5" fill="var(--accent)" animate={{ opacity: [1, .3, 1] }} transition={{ repeat: Infinity, duration: 1.6 }} />}</svg>
     <div className="focus-t"><b className="mono">{pomo ? (left >= 0 ? show(left) : '+' + show(left)) : show(el)}</b><span>{task.title}</span></div>
+    <div className="focus-amb" role="group" aria-label="Som ambiente">{([['chuva', '🌧️'], ['cafe', '☕'], ['mar', '🌊']] as const).map(([k, e]) =>
+      <button key={k} className={amb === k ? 'on' : ''} title={`Som de ${k}`} aria-pressed={amb === k} onClick={() => setAmb(a => a === k ? null : k)}>{e}</button>)}</div>
     <button className="btn sm" onClick={() => { const m = stopTimer(); toast(m ? `${m} min registrados em "${task.title}"` : 'Cronômetro parado') }}><Icon n="check" s={14} /> Parar</button>
   </motion.div>}</AnimatePresence>
 }

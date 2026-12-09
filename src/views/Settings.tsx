@@ -26,6 +26,9 @@ export const THEMES = [
   { id: 'bruxinha', name: 'Bruxinha 🔮', c: ['#120c1c', '#5b3a8f', '#b8f28a'] },
   { id: 'gotico', name: 'Gótico 🦇', c: ['#0a0809', '#5a1424', '#d4374f'] },
   { id: 'abobora', name: 'Abóbora 🎃', c: ['#140e1a', '#6b3f8f', '#ff9b42'] },
+  { id: 'menta', name: 'Menta 🌿', c: ['#f1fbf8', '#7fd6bd', '#2f9e83'] },
+  { id: 'oceano', name: 'Oceano 🐚', c: ['#06121c', '#1f6f8f', '#4fd1e0'] },
+  { id: 'sakura', name: 'Sakura 🌸', c: ['#fdf6fa', '#f5b3d3', '#d9629e'] },
 ]
 
 /** Seção recolhível no estilo dos ajustes do celular: só abre o que você quer ver. */
@@ -44,6 +47,9 @@ function Sec({ id, icon, title, sub, open, setOpen, children }: { id: string; ic
 function Backups() {
   const { data, replaceAll, toast } = useStore()
   const [list, setList] = useState<Backup[] | null>(null)
+  const [prev, setPrev] = useState<{ data: Data; quando: string } | null>(null)
+  const count = (d: Data) => [['Tarefas', d.tasks.length], ['Notas', d.notes.filter(n => !n.trashed).length], ['Eventos', d.events.length], ['Projetos', d.projects.length], ['Hábitos', d.habitos?.length ?? 0], ['Gastos', d.gastos?.length ?? 0]] as const
+  const fromFile = (f?: File) => { if (!f) return; f.text().then(t => { try { const d = JSON.parse(t) as Data; if (!Array.isArray(d.tasks) || !Array.isArray(d.notes)) throw 0; setPrev({ data: d, quando: f.name }) } catch { toast('Esse arquivo não é um backup do Kairotec') } }) }
   const refresh = () => listBackups().then(setList)
   useEffect(() => { refresh() }, [])
   const kb = (n: number) => n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`
@@ -57,8 +63,17 @@ function Backups() {
     {list?.map(b => <div key={b.at} className="list-row">
       <span style={{ flex: 1 }}>{new Date(b.at).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}<small className="muted"> · {b.data.tasks.length} tarefas · {b.data.notes.length} notas · {kb(b.size)}</small></span>
       <Btn variant="sm ghost" onClick={() => download(new Blob([JSON.stringify(b.data, null, 2)]), `kairotec-backup-${b.at.slice(0, 10)}.json`)}>Baixar</Btn>
-      <Btn variant="sm ghost" onClick={() => { if (confirm('Voltar tudo para este backup? (dá para desfazer com Ctrl+Z logo em seguida)')) { replaceAll(b.data); toast('Backup restaurado · Ctrl+Z desfaz') } }}>Restaurar</Btn>
+      <Btn variant="sm ghost" onClick={() => setPrev({ data: b.data, quando: new Date(b.at).toLocaleString('pt-BR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) })}>Restaurar…</Btn>
     </div>)}
+    <label className="btn sm ghost" style={{ justifySelf: 'start', cursor: 'pointer' }}>📂 Restaurar de um arquivo .json<input type="file" accept=".json,application/json" hidden onChange={e => fromFile(e.target.files?.[0])} /></label>
+    <AnimatePresence>{prev && <motion.div className="bk-prev" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+      <b>Prévia · {prev.quando}</b>
+      <table><thead><tr><th /><th>Agora</th><th>No backup</th></tr></thead><tbody>
+        {count(data).map(([k, v], i) => { const b = count(prev.data)[i][1]; return <tr key={k}><td>{k}</td><td>{v}</td><td className={b < v ? 'menos' : b > v ? 'mais' : ''}>{b}{b !== v ? ` (${b > v ? '+' : ''}${b - v})` : ''}</td></tr> })}
+      </tbody></table>
+      <small className="muted">Os dados de agora são substituídos pelos do backup. Logo depois, Ctrl+Z desfaz.</small>
+      <div className="row" style={{ gap: 6, justifyContent: 'flex-end' }}><Btn variant="sm ghost" onClick={() => setPrev(null)}>Cancelar</Btn><Btn variant="sm primary" onClick={() => { replaceAll({ ...prev.data, settings: { ...prev.data.settings, onboarded: true } }); setPrev(null); play('chime'); toast('Backup restaurado · Ctrl+Z desfaz') }}>Restaurar este backup</Btn></div>
+    </motion.div>}</AnimatePresence>
   </div>
 }
 
@@ -159,6 +174,10 @@ export default function Settings() {
           }}>{s.reminders ? 'Ligados' : 'Ligar'}</Btn></div>
         <div className="list-row"><span style={{ fontSize: 18 }}>👋</span><div style={{ flex: 1 }}><b>Boas-vindas</b><div className="muted" style={{ fontSize: 12 }}>Ver de novo a configuração inicial.</div></div>
           <Btn variant="sm" onClick={() => setSettings({ onboarded: false })}>Rever</Btn></div>
+        <div className="list-row"><span style={{ fontSize: 18 }}>🧭</span><div style={{ flex: 1 }}><b>Tour com a Kai</b><div className="muted" style={{ fontSize: 12 }}>Ela mostra onde fica cada coisa.</div></div>
+          <Btn variant="sm" onClick={() => setSettings({ tourKai: false })}>Começar</Btn></div>
+        <div className="list-row"><span style={{ fontSize: 18 }}>⌨️</span><div style={{ flex: 1 }}><b>Atalhos de teclado</b><div className="muted" style={{ fontSize: 12 }}>Aperte ? em qualquer tela.</div></div>
+          <Btn variant="sm" onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: '?' }))}>Ver</Btn></div>
         </Sec>
         <Sec id="dados" {...p} icon="💾" title="Dados" sub="exportar, backup, começar do zero">
           <Backups />
