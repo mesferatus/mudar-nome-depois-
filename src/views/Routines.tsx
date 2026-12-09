@@ -22,7 +22,7 @@ export default function Routines() {
 
   const routines: Routine[] = [
     {
-      id: 'prazos', icon: '⏱', name: 'Vigia de prazos', desc: 'Encontra entregas atrasadas e em risco e propõe novas datas em dias úteis.',
+      id: 'prazos', icon: '⏱', name: 'Vigia de prazos', desc: 'Acha atrasos e sugere novas datas.',
       run: d => {
         const m = metrics(d)
         if (!m.overdue && !m.atRisk.length) return { text: 'Tudo em dia. Nenhuma entrega atrasada ou em risco.' }
@@ -37,7 +37,7 @@ export default function Routines() {
       },
     },
     {
-      id: 'blocos', icon: '▦', name: 'Planejador de foco', desc: 'Distribui as horas estimadas das tarefas abertas em blocos de foco nos horários livres da semana (8h–17h).',
+      id: 'blocos', icon: '▦', name: 'Planejador de foco', desc: 'Põe suas tarefas nos horários livres.',
       run: d => {
         const open = d.tasks.filter(t => t.status !== 'done' && t.estimate).sort((a, b) => (a.due ?? '9').localeCompare(b.due ?? '9') || (b.priority === 'alta' ? 1 : 0) - (a.priority === 'alta' ? 1 : 0))
         const blocks: { t: Task; date: string; start: string; end: string }[] = []
@@ -68,7 +68,7 @@ export default function Routines() {
       },
     },
     {
-      id: 'status', icon: '✎', name: 'Relatório semanal', desc: 'Escreve um status report da semana (feito, próximo, riscos) pronto para mandar pro gestor ou colar no Teams.',
+      id: 'status', icon: '✎', name: 'Relatório semanal', desc: 'Status da semana pronto pro gestor.',
       run: d => {
         const ws = iso(startOfWeek(new Date(), d.settings.weekStart)), we = iso(addDays(new Date(ws + 'T12:00'), 7)), nx = iso(addDays(new Date(ws + 'T12:00'), 14))
         const m = metrics(d), P = (id?: string) => d.projects.find(p => p.id === id)?.name ?? 'Geral'
@@ -82,7 +82,7 @@ export default function Routines() {
       },
     },
     {
-      id: 'faxina', icon: '✧', name: 'Faxina', desc: 'Aponta tarefas sem prazo, sem projeto, sem estimativa ou paradas há muito tempo em andamento.',
+      id: 'faxina', icon: '✧', name: 'Faxina', desc: 'Acha tarefas esquecidas ou sem prazo.',
       run: d => {
         const open = d.tasks.filter(t => t.status !== 'done')
         const noDue = open.filter(t => !t.due), noProj = open.filter(t => !t.projectId), noEst = open.filter(t => !t.estimate)

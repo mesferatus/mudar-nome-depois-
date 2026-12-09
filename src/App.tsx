@@ -18,6 +18,9 @@ import { PullRefresh } from './components/PullRefresh'
 import { Tour } from './components/Tour'
 import { APK_URL, apkUpdateAvailable, onBackButton } from './lib/native'
 import { play, setSoundOn } from './lib/sound'
+import { morningBrief } from './lib/extras'
+import { speak } from './lib/speech'
+import { Lock } from './components/Lock'
 import { requestNote } from './lib/nav'
 import { applyPairCode, pullSync } from './lib/cloudsync'
 import { syncOutlook, syncIcsUrl } from './lib/integrations'
@@ -102,6 +105,19 @@ function Shell() {
   useReminders(data)
   const { toast, replaceAll, setSettings } = useStore()
   const live = useRef(data); live.current = data
+  const [locked, setLocked] = useState(() => !!data.settings.pinHash)
+  // trava de novo depois de 5 min em segundo plano
+  useEffect(() => { let hid = 0; const v = () => { if (document.hidden) hid = Date.now(); else if (live.current.settings.pinHash && hid && Date.now() - hid > 5 * 60000) setLocked(true) }
+    document.addEventListener('visibilitychange', v); return () => document.removeEventListener('visibilitychange', v) }, [])
+  // resumo da manhã: uma vez por dia, mostra (e fala, se a voz estiver ligada)
+  useEffect(() => {
+    if (locked) return
+    const t = setTimeout(() => { const d = live.current, hoje = new Date().toISOString().slice(0, 10)
+      if (!d.settings.onboarded || d.settings.briefDia === hoje) return
+      const txt = morningBrief(d); setSettings({ briefDia: hoje }); toast('☀️ ' + txt)
+      if (d.settings.kaiVoz && d.settings.kaiVoz !== 'off') speak(txt, d.settings.kaiVoz, d.settings.kaiVozId) }, 2500)
+    return () => clearTimeout(t)
+  }, [locked]) // eslint-disable-line react-hooks/exhaustive-deps
   // conectar pelo QR/link do outro aparelho (#conectar=KT1…)
   useEffect(() => {
     const m = location.hash.match(/conectar=(KT1\.[\w-]+)/)
@@ -323,6 +339,7 @@ function Shell() {
   const hello = (() => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite' })()
 
   return <div className={`app ${compact ? 'compact' : ''}`}>
+    <AnimatePresence>{locked && data.settings.pinHash && <Lock hash={data.settings.pinHash} onOpen={() => setLocked(false)} onForget={() => { setSettings({ pinHash: undefined }); setLocked(false) }} />}</AnimatePresence>
     <AnimatePresence>{splash && <motion.div className="splash" exit={{ opacity: 0, transition: { duration: .35 } }} onClick={() => setSplash(false)}>
       <motion.div initial={{ scale: .6, opacity: 0, rotate: -8 }} animate={{ scale: 1, opacity: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 16 }}><Logo size={96} /></motion.div>
       <motion.b initial={{ opacity: 0, y: 12, letterSpacing: '.2em' }} animate={{ opacity: 1, y: 0, letterSpacing: '-.03em' }} transition={{ delay: .25, duration: .6, ease: [.2, .8, .2, 1] }}>kairotec<span>.</span></motion.b>

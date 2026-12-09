@@ -311,7 +311,23 @@ export function detect(text: string, taught: Taught[] = []): { intent?: Intent; 
 }
 
 /** Responde a uma frase — se forem vários pedidos ("cria X e me lembra às 15h"), resolve um por um. */
+/** Contexto da conversa: o último assunto (tarefa) de que se falou, para entender "isso", "ela", "essa tarefa". */
+const ctx: { titulo?: string } = {}
+export const kaiContext = () => ctx.titulo
+export function resolveRefs(text: string, titulo?: string): string {
+  if (!titulo) return text
+  return text.replace(/\b(essa tarefa|esta tarefa|essa entrega|a [uú]ltima( tarefa)?|isso|isto|ela|dela)\b/i, m => /^dela$/i.test(m) ? `de ${titulo}` : titulo)
+}
 export function kai(d: Data, text: string, taught: Taught[] = [], now = new Date()): KaiReply {
+  // pronomes só valem se a frase não tem outro assunto claro
+  if (ctx.titulo && /\b(essa tarefa|esta tarefa|essa entrega|a [uú]ltima|isso|isto|ela|dela)\b/i.test(text) && text.split(/\s+/).length <= 9) text = resolveRefs(text, ctx.titulo)
+  const r = kaiAll(d, text, taught, now)
+  const a = r.acoes.find(x => (x as { titulo?: string }).titulo) as { titulo?: string } | undefined
+  const t = (r.acoes.find(x => 'id' in x) as { id?: string } | undefined)?.id
+  if (a?.titulo) ctx.titulo = a.titulo; else if (t) ctx.titulo = d.tasks.find(x => x.id === t || x.id.startsWith(t))?.title ?? ctx.titulo
+  return r
+}
+function kaiAll(d: Data, text: string, taught: Taught[] = [], now = new Date()): KaiReply {
   const parts = splitCompound(text)
   if (parts.length < 2) return kaiOne(d, text, taught, now)
   // "cria X e me lembra às 15h": o lembrete sem assunto herda o assunto do pedido anterior

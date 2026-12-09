@@ -25,6 +25,14 @@ export function FocusTimer() {
     toast('Pomodoro concluído 🍅 · hora de uma pausa')
     try { if (Notification.permission === 'granted') new Notification('Pomodoro concluído 🍅', { body: task?.title, icon: '/icon-192.png' }) } catch { /* sem notificação */ }
   }, [left, pomo, t, task, toast])
+  // modo livre: lembrete de pausa e água a cada 50 min
+  const pausa = useRef(0)
+  useEffect(() => {
+    if (!t || pomo) { pausa.current = 0; return }
+    const n = Math.floor(el / (50 * 60)); if (n <= pausa.current) return
+    pausa.current = n
+    toast(n % 2 ? '💧 50 min de foco — bebe uma água e estica as costas' : '🧘 Mais um ciclo — que tal 5 min de pausa?')
+  }, [el, pomo, t, toast])
   const show = (s: number) => `${String(Math.floor(Math.abs(s) / 60)).padStart(2, '0')}:${String(Math.abs(s) % 60).padStart(2, '0')}`
   const pct = pomo ? Math.min(1, el / POMO) : 0
   return <AnimatePresence>{t && task && <motion.div className="focus" initial={{ y: -30, opacity: 0, scale: .9 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: -30, opacity: 0 }} transition={spring}>

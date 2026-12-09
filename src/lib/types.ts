@@ -35,14 +35,14 @@ export interface Note {
   versions?: { at: string; title: string; body: string }[]
   props?: Record<string, string | number | boolean | undefined>
 }
-export type PropType = 'text' | 'number' | 'select' | 'date' | 'checkbox' | 'multi' | 'url' | 'progress' | 'created' | 'updated'
-export interface Prop { id: string; name: string; type: PropType; options?: { name: string; color: string }[] }
+export type PropType = 'text' | 'number' | 'select' | 'date' | 'checkbox' | 'multi' | 'url' | 'progress' | 'created' | 'updated' | 'formula' | 'relation'
+export interface Prop { id: string; name: string; type: PropType; options?: { name: string; color: string }[]; formula?: string; relDb?: string }
 export type DbView = 'table' | 'board' | 'gallery' | 'list' | 'calendar' | 'timeline'
 export type FilterOp = 'tem' | 'nao_tem' | 'igual' | 'diferente' | 'vazio' | 'preenchido' | 'maior' | 'menor'
 export interface DbFilter { prop: string; op: FilterOp; value?: string }
 export type Calc = 'contar' | 'soma' | 'media' | 'min' | 'max' | 'preenchidos' | 'vazios' | 'marcados'
 export interface DbSchema { props: Prop[]; view: DbView; sort?: { prop: string; dir: 1 | -1 }; filters?: DbFilter[]; groupBy?: string; calc?: Record<string, Calc>; hidden?: string[] }
-export interface Settings { theme: string; userName: string; weekStart: 0 | 1; autoExcel: boolean; autoCloud: boolean; onboarded?: boolean; reminders?: boolean; outlookAuto?: boolean; icsUrl?: string; lastOutlookSync?: string; kai?: { frase: string; intent: string }[]; kaiXp?: number; sounds?: boolean; kaiDismissed?: string[]; kaiOutfit?: string; diasDeUso?: string[]; ultimoRelatorioMes?: string; ultimaRevisao?: string; tourKai?: boolean; kaiAuto?: { frase: string; intent: string }[]; kaiStats?: { ok: number; erro: number }; limites?: Record<string, number>; kaiVoz?: 'off' | 'navegador' | 'elevenlabs'; kaiVozId?: string; kaiHist?: { d: string; a: number }[]; msOutlook?: boolean; msExcel?: boolean; listas?: string[]; googleIcs?: string; temaAuto?: { dia: string; noite: string; de?: number; ate?: number } }
+export interface Settings { theme: string; userName: string; weekStart: 0 | 1; autoExcel: boolean; autoCloud: boolean; onboarded?: boolean; reminders?: boolean; outlookAuto?: boolean; icsUrl?: string; lastOutlookSync?: string; kai?: { frase: string; intent: string }[]; kaiXp?: number; sounds?: boolean; kaiDismissed?: string[]; kaiOutfit?: string; diasDeUso?: string[]; ultimoRelatorioMes?: string; ultimaRevisao?: string; tourKai?: boolean; kaiAuto?: { frase: string; intent: string }[]; kaiStats?: { ok: number; erro: number }; limites?: Record<string, number>; kaiVoz?: 'off' | 'navegador' | 'elevenlabs'; kaiVozId?: string; kaiHist?: { d: string; a: number }[]; msOutlook?: boolean; msExcel?: boolean; listas?: string[]; googleIcs?: string; temaAuto?: { dia: string; noite: string; de?: number; ate?: number }; briefDia?: string; briefVoz?: boolean; pausaMin?: number; pinHash?: string; ultimoBackup?: string }
 
 export interface Data {
   version: 1
@@ -62,7 +62,10 @@ export interface Data {
   metas?: Meta[]
   /** itens apagados (para a sincronização não "ressuscitar" o que você apagou) */
   apagados?: { id: string; at: string }[]
+  /** indicadores próprios (OTIF, lead time…) com histórico */
+  kpis?: Kpi[]
 }
+export interface Kpi { id: string; nome: string; unidade?: string; meta?: number; maiorMelhor?: boolean; pontos: { date: string; v: number }[] }
 export interface Gasto { id: string; valor: number; desc: string; cat: string; date: string }
 export interface Meta { id: string; title: string; icon: string; due?: string; projectId?: string; alvo?: number; feito?: number; createdAt: string; done?: boolean }
 
