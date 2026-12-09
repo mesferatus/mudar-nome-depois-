@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import '@blocknote/mantine/style.css'
 import { BlockNoteSchema, combineByGroup, filterSuggestionItems } from '@blocknote/core'
 import * as locales from '@blocknote/core/locales'
-import { createReactBlockSpec, getDefaultReactSlashMenuItems, SuggestionMenuController, useCreateBlockNote } from '@blocknote/react'
+import { type DefaultReactSuggestionItem, createReactBlockSpec, getDefaultReactSlashMenuItems, SuggestionMenuController, useCreateBlockNote } from '@blocknote/react'
 import { BlockNoteView } from '@blocknote/mantine'
 import { getMultiColumnSlashMenuItems, locales as colLocales, multiColumnDropCursor, withMultiColumn } from '@blocknote/xl-multi-column'
 import { KaiFace } from './Kai'
@@ -112,8 +112,9 @@ const readFile = (f: File) => new Promise<string>((ok, bad) => {
 /** Editor de página estilo Notion (BlockNote): arrastar blocos, /comandos, colunas, tabelas, toggles e mais. */
 export type KaiTool = 'resumir' | 'checklist' | 'extrair' | 'tags'
 
-export function NotionEditor({ doc, body, onChange, onLink, renderDb, onCreate, page, onReady, onKai, readOnly }: {
+export function NotionEditor({ doc, body, onChange, onLink, renderDb, onCreate, page, onReady, onKai, readOnly, pageList }: {
   readOnly?: boolean
+  pageList?: () => { id: string; title: string; icon?: string }[]
   doc?: unknown[]; body: string
   onChange: (doc: unknown[], md: string) => void
   onLink: (title: string) => void
@@ -164,6 +165,14 @@ export function NotionEditor({ doc, body, onChange, onLink, renderDb, onCreate, 
       onChange={() => { const d = editor.document as unknown as BnBlock[]; onChange(d, bnToMd(d)) }}>
       <SuggestionMenuController triggerCharacter="/" getItems={async q => filterSuggestionItems(
         combineByGroup(getDefaultReactSlashMenuItems(editor), getMultiColumnSlashMenuItems(editor), custom(editor) as any), q)} />
+      {/* [[ liga a outra página (digite [[ e o nome) */}
+      <SuggestionMenuController triggerCharacter="[" getItems={(async (q0: string) => {
+        const q = q0.replace(/^\[+/, '').trim().toLowerCase()
+        const list = (pageList?.() ?? []).filter(p => !q || p.title.toLowerCase().includes(q)).slice(0, 12)
+        const link = (title: string) => { (editor as any).insertInlineContent([{ type: 'link', href: PAGE_HREF + encodeURIComponent(title), content: title }, ' ']) }
+        return [...list.map(p => ({ title: `${p.icon ?? '📄'} ${p.title || 'Sem título'}`, group: 'Ligar a página', onItemClick: () => link(p.title) })),
+          ...(q && !list.some(p => p.title.toLowerCase() === q) ? [{ title: `＋ Nova página “${q0.replace(/^\[+/, '').trim()}”`, group: 'Ligar a página', onItemClick: () => link(q0.replace(/^\[+/, '').trim()) }] : [])]
+      }) as (q: string) => Promise<DefaultReactSuggestionItem[]>} />
     </BlockNoteView>
   </div>
 }

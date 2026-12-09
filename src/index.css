@@ -1524,3 +1524,4 @@ html, body { overscroll-behavior-y: none; }
 .ev-faces button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--card-2)); }
 .ev-task { display: flex; gap: 8px; align-items: center; padding: 6px 0; font-size: 14px; }
 .ev-task span { flex: 1; }
+.pmap{width:100%;height:auto;max-height:70vh}
