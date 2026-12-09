@@ -76,7 +76,7 @@ export default function Notes() {
   const open = (id?: string) => { setSel(id); setListOpen(false); setPicker(null) }
   useEffect(() => { const h = () => { create() }; window.addEventListener('kairotec:new-page', h); return () => window.removeEventListener('kairotec:new-page', h) })
   useEffect(() => { const h = (e: Event) => { takeNote(); open((e as CustomEvent<string>).detail) }; window.addEventListener('kairotec:open-note', h); return () => window.removeEventListener('kairotec:open-note', h) }, [])
-  const kids = (id?: string) => data.notes.filter(n => !n.trashed && (n.parentId ?? undefined) === id && (id ? true : !n.parentId)).sort((a, b) => a.title.localeCompare(b.title))
+  const kids = (id?: string) => data.notes.filter(n => !n.trashed && (n.parentId ?? undefined) === id && (id ? true : !n.parentId)).sort((a, b) => (a.ordem ?? 1e9) - (b.ordem ?? 1e9) || a.title.localeCompare(b.title))
   const isDb = (id?: string) => !!data.notes.find(n => n.id === id)?.db
   const parentDb = note?.parentId ? data.notes.find(n => n.id === note.parentId && n.db) : undefined
   const crumbs = useMemo(() => { const c: Note[] = []; let p = note; while (p?.parentId) { p = data.notes.find(n => n.id === p!.parentId); if (p) c.unshift(p) } return c }, [note, data.notes])
@@ -151,11 +151,46 @@ export default function Notes() {
     replaceAll({ ...data, settings: { ...data.settings, kaiXp: (data.settings.kaiXp ?? 0) + 1 } })
   }
 
+  // arrastar páginas na lista: segure (toque longo ou clique) e arraste; solte em cima/embaixo de outra página, ou no meio para virar subpágina
+  const [drag, setDrag] = useState<{ id: string; over?: string; pos?: 'antes' | 'depois' | 'dentro'; y: number } | null>(null)
+  const dragged = useRef(false)
+  const pressStart = (e: React.PointerEvent, id: string) => {
+    if ((e.target as HTMLElement).closest('button') || e.button > 0) return
+    const x0 = e.clientX, y0 = e.clientY, touch = e.pointerType !== 'mouse'
+    let on = false, cur: { over?: string; pos?: 'antes' | 'depois' | 'dentro' } = {}
+    const timer = touch ? setTimeout(() => { on = true; navigator.vibrate?.(15); setDrag({ id, y: y0 }) }, 380) : undefined
+    const move = (ev: PointerEvent) => {
+      if (!on) { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8) { if (touch) return stop(); on = true; setDrag({ id, y: ev.clientY }) } else return }
+      ev.preventDefault()
+      const el = (document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null)?.closest<HTMLElement>('[data-nid]')
+      const tid = el?.dataset.nid
+      if (!el || !tid || tid === id || descendants(id).includes(tid)) cur = {}
+      else { const r = el.getBoundingClientRect(), f = (ev.clientY - r.top) / r.height; const t = data.notes.find(x => x.id === tid); cur = { over: tid, pos: f < .3 ? 'antes' : f > .7 ? 'depois' : t?.db ? 'depois' : 'dentro' } }
+      setDrag({ id, y: ev.clientY, ...cur })
+    }
+    const block = (ev: TouchEvent) => { if (on) ev.preventDefault() }
+    const stop = () => { clearTimeout(timer); window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', cancel); document.removeEventListener('touchmove', block) }
+    const cancel = () => { stop(); setDrag(null) }
+    const up = () => { stop(); if (!on) return; dragged.current = true; setTimeout(() => { dragged.current = false }, 50); setDrag(null); if (cur.over && cur.pos) movePage(id, cur.over, cur.pos) }
+    window.addEventListener('pointermove', move, { passive: false }); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', cancel)
+    document.addEventListener('touchmove', block, { passive: false })
+  }
+  const movePage = (id: string, target: string, pos: 'antes' | 'depois' | 'dentro') => {
+    const t = data.notes.find(x => x.id === target); if (!t) return
+    if (pos === 'dentro') { upsertNote({ id, parentId: t.id, ordem: 1e6 }); upsertNote({ id: t.id, expanded: true }); toast(`Movida para dentro de ${t.title || 'Sem título'}`); return }
+    const sibs = kids(t.parentId).filter(x => x.id !== id)
+    const i = sibs.findIndex(x => x.id === target) + (pos === 'depois' ? 1 : 0)
+    const order = [...sibs.slice(0, i).map(x => x.id), id, ...sibs.slice(i).map(x => x.id)]
+    const notes = data.notes.map(n => { const k = order.indexOf(n.id); return k < 0 ? n : { ...n, ordem: k, ...(n.id === id ? { parentId: t.parentId, updatedAt: new Date().toISOString() } : {}) } })
+    replaceAll({ ...data, notes })
+  }
+
   const Tree = ({ parent, depth }: { parent?: string; depth: number }) => <>
     {kids(parent).map(n => {
       const ch = n.db ? [] : kids(n.id)
       return <div key={n.id}>
-        <div className={`titem ${n.id === sel ? 'on' : ''}`} style={{ paddingLeft: 6 + depth * 14 }} onClick={() => open(n.id)}>
+        <div data-nid={n.id} className={`titem ${n.id === sel ? 'on' : ''} ${drag?.id === n.id ? 'dragging' : ''} ${drag?.over === n.id ? 'drop-' + drag.pos : ''}`} style={{ paddingLeft: 6 + depth * 14 }}
+          onClick={() => { if (dragged.current) { dragged.current = false; return } open(n.id) }} onPointerDown={e => pressStart(e, n.id)}>
           <button className="tcaret" style={{ visibility: ch.length ? 'visible' : 'hidden' }} onClick={e => { e.stopPropagation(); upsertNote({ id: n.id, expanded: !n.expanded }) }}>
             <motion.span animate={{ rotate: n.expanded ? 90 : 0 }} style={{ display: 'inline-block' }}>▸</motion.span></button>
           <span className="ticon">{n.icon ?? (n.db ? '🗂️' : '📄')}</span><span className="tt">{n.title || 'Sem título'}</span>

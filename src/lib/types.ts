@@ -27,6 +27,8 @@ export interface Note {
   trashed?: boolean; wide?: boolean
   /** página travada: só leitura (evita editar sem querer) */
   locked?: boolean
+  /** posição na lista lateral (arrastar para reordenar) */
+  ordem?: number
   comments?: { id: string; text: string; at: string; done?: boolean; quote?: string }[]
   db?: DbSchema
   /** documento do editor (blocos); o body em Markdown é gerado a partir dele */
