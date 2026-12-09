@@ -1,6 +1,7 @@
 import { AnimatePresence, animate, motion, type HTMLMotionProps } from 'framer-motion'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { KaiFace } from './Kai'
+import { play } from '../lib/sound'
 
 export const spring = { type: 'spring', stiffness: 420, damping: 32, mass: .7 } as const
 
@@ -71,7 +72,7 @@ export function Empty({ icon, text, action, onAction }: { icon: string; text: st
 const BURST = Array.from({ length: 10 }, (_, i) => { const a = (i / 10) * Math.PI * 2; return { x: Math.cos(a) * 22, y: Math.sin(a) * 22, c: ['var(--accent)', 'var(--ok)', 'var(--warn)', 'var(--info)', 'var(--c2)'][i % 5] } })
 export function DoneToggle({ done, onToggle, color = 'var(--accent)' }: { done: boolean; onToggle: () => void; color?: string }) {
   const [pop, setPop] = useState(0)
-  return <motion.button className={`done-t ${done ? 'on' : ''}`} aria-label={done ? 'Reabrir' : 'Concluir'} onClick={e => { e.stopPropagation(); if (!done) { setPop(p => p + 1); navigator.vibrate?.(18) } onToggle() }}
+  return <motion.button className={`done-t ${done ? 'on' : ''}`} aria-label={done ? 'Reabrir' : 'Concluir'} onClick={e => { e.stopPropagation(); if (!done) { setPop(p => p + 1); navigator.vibrate?.(18); play('pop') } onToggle() }}
     whileTap={{ scale: .8 }} animate={done ? { scale: [1, 1.25, 1] } : { scale: 1 }} transition={{ duration: .3 }} style={{ borderColor: color, background: done ? color : 'transparent', position: 'relative', overflow: 'visible' }}>
     <AnimatePresence>{done && <motion.svg key="c" width="12" height="12" viewBox="0 0 24 24" initial={{ pathLength: 0, opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
       <motion.path d="M5 12l5 5 9-10" fill="none" stroke="var(--accent-ink)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: .25 }} />

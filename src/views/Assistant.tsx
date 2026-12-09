@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useStore } from '../lib/store'
+import { play } from '../lib/sound'
 import { Btn, Card, Icon, Page, spring } from '../components/ui'
 import { applyActions, describe, type Action } from '../lib/ai'
 import { Receipt } from '../components/Receipt'
@@ -31,7 +32,7 @@ export default function Assistant() {
   const gain = (n: number, extra: Partial<typeof data.settings> = {}) => {
     const before = kaiLevel(xp).n, after = kaiLevel(xp + n)
     setSettings({ ...extra, kaiXp: xp + n })
-    if (after.n > before) { toast(`🎉 A Kai subiu para o nível ${after.n}: ${after.name}! Ganhou ${after.item}.`); setMood('wow'); navigator.vibrate?.([20, 40, 20]) }
+    if (after.n > before) { play('chime'); toast(`🎉 A Kai subiu para o nível ${after.n}: ${after.name}! Ganhou ${after.item}.`); setMood('wow'); navigator.vibrate?.([20, 40, 20]) }
   }
 
   const push = (m: Msg) => setMsgs(all => { if (m.acoes?.length) setChecked(c => ({ ...c, ...Object.fromEntries(m.acoes!.map((_, i) => [`${all.length}:${i}`, true])) })); return [...all, m] })
@@ -45,7 +46,7 @@ export default function Assistant() {
   const ask = (pedido: string) => {
     if (!pedido.trim()) return
     setInput('')
-    push({ role: 'user', content: pedido })
+    push({ role: 'user', content: pedido }); play('send')
     const r = kai(data, pedido, taught)
     if (r.naoEntendi) { lastMiss.current = pedido; return answer(r, pedido) }
     // aprendizado sozinha: você reformulou e agora ela entendeu → liga a frase antiga a esta intenção

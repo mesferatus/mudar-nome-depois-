@@ -6,6 +6,7 @@ import { fsSupported, pickCloud, pickExcel, readCloud, forget, download, syncAll
 import { buildWorkbook } from '../lib/excel'
 import { Connections } from '../components/Connections'
 import { KaiFace } from '../components/Kai'
+import { play, setSoundOn } from '../lib/sound'
 import { parseIcs, icsKey } from '../lib/ics'
 import { connectSync, disconnectSync, mergeData, syncConnected } from '../lib/cloudsync'
 import type { Data } from '../lib/types'
@@ -63,10 +64,11 @@ export default function Settings() {
     <div className="head"><div><h1>Ajustes</h1><p>Toque numa seção para abrir</p></div></div>
     <div className="settings-list">
       <motion.div className="sec-group" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 320, damping: 30, delay: 0.00 }}>
-        <Sec id="voce" {...p} icon="👤" title="Você" sub={`${s.userName || 'Sem nome'} · semana começa ${s.weekStart ? 'segunda' : 'domingo'}`}>
+        <Sec id="voce" {...p} icon="👤" title="Você" sub={`${s.userName || 'Sem nome'} · semana começa ${s.weekStart ? 'segunda' : 'domingo'} · sons ${s.sounds === false ? 'desligados' : 'ligados'}`}>
           <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
           <div className="field"><label>Seu nome</label><input className="input" value={s.userName} onChange={e => setSettings({ userName: e.target.value })} placeholder="Como quer ser chamada?" /></div>
           <div className="field"><label>Semana começa</label><Seg value={String(s.weekStart) as '0' | '1'} onChange={v => setSettings({ weekStart: Number(v) as 0 | 1 })} options={[{ v: '1', l: 'Segunda' }, { v: '0', l: 'Domingo' }]} /></div>
+          <div className="field"><label>Sons fofinhos 🔔</label><Seg value={s.sounds === false ? 'off' : 'on'} onChange={v => { setSettings({ sounds: v === 'on' }); if (v === 'on') { setSoundOn(true); play('chime') } }} options={[{ v: 'on', l: 'Ligados' }, { v: 'off', l: 'Desligados' }]} /></div>
         </div>
         </Sec>
         <Sec id="tema" {...p} icon={<span className="sec-sw" style={{ background: `linear-gradient(135deg, ${cur.c[1]}, ${cur.c[2]})` }} />} title="Tema" sub={cur.name}>

@@ -5,6 +5,7 @@ import { EditorsProvider, useEditors } from './components/editors'
 import { Icon, spring } from './components/ui'
 import { Logo } from './components/Logo'
 import { KaiBuddy } from './components/Kai'
+import { play, setSoundOn } from './lib/sound'
 import { requestNote } from './lib/nav'
 import { applyPairCode, pullSync } from './lib/cloudsync'
 import { syncOutlook, syncIcsUrl } from './lib/integrations'
@@ -42,6 +43,7 @@ function Palette({ open, close, go }: { open: boolean; close: () => void; go: (v
       { l: 'Nova tarefa', h: 'ação', run: () => quick({ kind: 'task' }) },
       { l: 'Novo evento', h: 'ação', run: () => quick({ kind: 'event' }) },
       { l: 'Nova nota', h: 'ação', run: () => quick({ kind: 'note' }) },
+      { l: 'Recolher / expandir o menu', h: 'Ctrl+B', run: () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', ctrlKey: true })) },
       { l: 'Próxima aba', h: ']', run: () => window.dispatchEvent(new KeyboardEvent('keydown', { key: ']' })) },
       { l: 'Aba anterior', h: '[', run: () => window.dispatchEvent(new KeyboardEvent('keydown', { key: '[' })) },
       ...NAV.map(n => ({ l: `Ir para ${n.l}`, h: `Alt+${n.k}`, run: () => go(n.id) })),
@@ -123,6 +125,7 @@ function Shell() {
     const h = (e: KeyboardEvent) => {
       if (!live.current.settings.onboarded) return // boas-vindas aberta: sem atalhos
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPal(p => !p) }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') { e.preventDefault(); setCompact(c => !c) }
       const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement).tagName) || (e.target as HTMLElement).isContentEditable
       if ((e.ctrlKey || e.metaKey) && !typing && (e.key.toLowerCase() === 'z' || e.key.toLowerCase() === 'y')) {
         e.preventDefault()
@@ -146,12 +149,13 @@ function Shell() {
   useEffect(() => { document.title = `${cur.l} · Kairotec` }, [cur.l])
   const overdue = data.tasks.filter(t => t.status !== 'done' && t.due && t.due < new Date().toISOString().slice(0, 10)).length
   const [more, setMore] = useState(false)
+  useEffect(() => { setSoundOn(data.settings.sounds !== false) }, [data.settings.sounds])
   // festa: concluiu tudo o que vencia hoje → confete
   const [party, setParty] = useState(0)
   const todayKey = new Date().toISOString().slice(0, 10)
   const dueToday = data.tasks.filter(x => x.due === todayKey), allDone = dueToday.length > 0 && dueToday.every(x => x.status === 'done')
   const wasDone = useRef(allDone)
-  useEffect(() => { if (allDone && !wasDone.current) { setParty(p => p + 1); toast('Tudo de hoje feito! A Kai está orgulhosa 🎉'); navigator.vibrate?.([30, 60, 30]) } wasDone.current = allDone }, [allDone]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (allDone && !wasDone.current) { setParty(p => p + 1); play('fanfare'); toast('Tudo de hoje feito! A Kai está orgulhosa 🎉'); navigator.vibrate?.([30, 60, 30]) } wasDone.current = allDone }, [allDone]) // eslint-disable-line react-hooks/exhaustive-deps
   // humor da Kai conforme o seu dia (PC e celular)
   const kaiMood = (() => {
     const h = new Date().getHours(), t = new Date().toISOString().slice(0, 10)
@@ -215,8 +219,10 @@ function Shell() {
           <span className="sheet-ic" style={{ background: m.bg }}><Icon n={m.icon} /></span><b>{m.l}</b><small>{m.d}</small></motion.button>)}</div>
       </motion.div></motion.div>}</AnimatePresence>
     <nav className="side">
-      <div className="brand"><Logo size={34} /><b>kairotec<i>.</i></b><motion.button whileTap={{ scale: .88, rotate: 90 }} className="brand-new" onClick={create} title={`${view === 'notas' ? 'Nova página' : view === 'calendario' ? 'Novo evento' : 'Nova tarefa'} (N)`} aria-label="Criar"><Icon n="plus" s={16} /></motion.button><button className="collapse" onClick={() => setCompact(c => !c)} aria-label={compact ? 'Expandir menu' : 'Recolher menu'} title={compact ? 'Expandir menu' : 'Recolher menu'}><Icon n={compact ? 'right' : 'left'} s={14} /></button></div>
-      <button className="nav search" onClick={() => setPal(true)}><span className="ico"><Icon n="search" /></span><span className="lbl">Buscar</span><kbd>Ctrl K</kbd></button>
+      <div className="side-top">
+        <button className="nav search" onClick={() => setPal(true)}><span className="ico"><Icon n="search" /></span><span className="lbl">Buscar</span><kbd>Ctrl K</kbd></button>
+        <motion.button whileTap={{ scale: .88, rotate: 90 }} className="brand-new" onClick={create} title={`${view === 'notas' ? 'Nova página' : view === 'calendario' ? 'Novo evento' : 'Nova tarefa'} (N)`} aria-label="Criar"><Icon n="plus" s={18} /></motion.button>
+      </div>
       {NAV.map((n, i) => <Fragment key={n.id}>{i === 2 && <motion.button className="nav-plus" whileTap={{ scale: .88, rotate: 90 }} aria-label="Criar" onClick={create}><Icon n="plus" s={24} /></motion.button>}{i === 4 && <div className="side-sec">Ferramentas</div>}<motion.button whileTap={{ scale: .94 }} key={n.id} className={`nav ${view === n.id ? 'on' : ''} ${n.mob ? '' : 'more'}`} onClick={() => setView(n.id)} aria-label={n.l}>
         {view === n.id && <motion.div layoutId="navpill" className="nav-pill" transition={spring} />}
         <span className="ico"><Icon n={n.i} s={18} /></span><span className="lbl">{n.l}</span>

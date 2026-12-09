@@ -17,18 +17,43 @@ import { KaiFace } from '../components/Kai'
 const NotionEditor = lazy(() => import('../components/NotionEditor').then(m => ({ default: m.NotionEditor })))
 const tagsOf = (body: string) => [...new Set([...body.matchAll(/(?:^|\s)#([\p{L}\w-]+)/gu)].map(m => m[1]))]
 
+/** Leva até o trecho citado no texto da página e faz ele piscar. */
+function goToQuote(q: string) {
+  const root = document.querySelector('.bn-editor'); if (!root) return
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n: Node | null
+  const needle = q.slice(0, 60)
+  while ((n = w.nextNode())) {
+    const i = (n.textContent ?? '').indexOf(needle)
+    if (i >= 0) {
+      const r = document.createRange(); r.setStart(n, i); r.setEnd(n, Math.min((n.textContent ?? '').length, i + needle.length))
+      const el = (n.parentElement?.closest('[data-content-type]') ?? n.parentElement) as HTMLElement
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.remove('cmt-flash'); void el.offsetWidth; el.classList.add('cmt-flash')
+      const sel = getSelection(); sel?.removeAllRanges(); sel?.addRange(r); return
+    }
+  }
+}
+
 function Comments({ note, save }: { note: Note; save: (p: Partial<Note>) => void }) {
   const [txt, setTxt] = useState('')
+  const [quote, setQuote] = useState('')
   const list = note.comments ?? []
-  const add = () => { if (!txt.trim()) return; save({ comments: [...list, { id: Date.now().toString(36), text: txt.trim(), at: new Date().toISOString() }] }); setTxt('') }
+  // guarda o último texto selecionado dentro da página (o clique no campo apaga a seleção)
+  useEffect(() => {
+    const h = () => { const s = getSelection(); const t = s?.toString().trim() ?? ''; if (t && s?.anchorNode && (s.anchorNode.parentElement?.closest('.bn-editor'))) setQuote(t.slice(0, 300)) }
+    document.addEventListener('selectionchange', h); return () => document.removeEventListener('selectionchange', h)
+  }, [])
+  const add = () => { if (!txt.trim()) return; save({ comments: [...list, { id: Date.now().toString(36), text: txt.trim(), at: new Date().toISOString(), ...(quote ? { quote } : {}) }] }); setTxt(''); setQuote('') }
   return <div className="comments">
     <div className="side-sec" style={{ padding: '0 0 8px' }}>Comentários {list.length ? `· ${list.filter(c => !c.done).length} abertos` : ''}</div>
     <AnimatePresence initial={false}>{list.map(c => <motion.div key={c.id} layout className={`cmt ${c.done ? 'done' : ''}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }}>
-      <span className="cmt-a">💬</span><div style={{ flex: 1 }}><div>{c.text}</div><small className="muted">{new Date(c.at).toLocaleString('pt-BR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</small></div>
+      <span className="cmt-a">💬</span><div style={{ flex: 1, minWidth: 0 }}>
+        {c.quote && <button className="cmt-q" onClick={() => goToQuote(c.quote!)} title="Ir até o trecho">“{c.quote}”</button>}
+        <div>{c.text}</div><small className="muted">{new Date(c.at).toLocaleString('pt-BR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</small></div>
       <button title={c.done ? 'Reabrir' : 'Resolver'} onClick={() => save({ comments: list.map(x => x.id === c.id ? { ...x, done: !x.done } : x) })}>{c.done ? '↺' : '✓'}</button>
       <button title="Excluir" onClick={() => save({ comments: list.filter(x => x.id !== c.id) })}>✕</button>
     </motion.div>)}</AnimatePresence>
-    <div className="row"><input className="input" placeholder="Adicionar um comentário ou lembrete… (Enter)" value={txt} onChange={e => setTxt(e.target.value)} onKeyDown={e => e.key === 'Enter' && add()} /></div>
+    {quote && <div className="cmt-quote-new"><span>Comentando o trecho: “{quote.slice(0, 90)}{quote.length > 90 ? '…' : ''}”</span><button className="btn ghost icon sm" onClick={() => setQuote('')} aria-label="Sem trecho"><Icon n="x" s={12} /></button></div>}
+    <div className="row"><input className="input" placeholder={quote ? 'Seu comentário sobre o trecho… (Enter)' : 'Selecione um trecho do texto para comentar nele, ou escreva aqui… (Enter)'} value={txt} onChange={e => setTxt(e.target.value)} onKeyDown={e => e.key === 'Enter' && add()} /></div>
   </div>
 }
 

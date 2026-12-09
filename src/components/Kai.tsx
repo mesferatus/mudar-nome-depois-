@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { AnimatePresence, motion, useAnimationControls } from 'framer-motion'
+import { play } from '../lib/sound'
 
 /*
  * Kai — o mascote do Kairotec: uma bolinha-lua com antena de estrelinha.
@@ -140,14 +141,14 @@ export function KaiBuddy({ size = 44, onTap, label = 'Falar com a Kai', mood: fo
   const comeBack = async () => {
     setState('fly')
     await ctrl.start({ x: 0, y: 0, rotate: 0, transition: { type: 'spring', stiffness: 160, damping: 14, mass: .8 } })
-    setState('land'); navigator.vibrate?.(10)
+    setState('land'); navigator.vibrate?.(10); play('boing')
     await ctrl.start({ scaleY: [1, .82, 1.08, 1], scaleX: [1, 1.14, .96, 1], transition: { duration: .45 } })
     setState('idle')
   }
 
   return <motion.button ref={ref} className={`kai-buddy ${state}`} aria-label={label} title={label}
     drag dragMomentum={false} animate={ctrl} whileHover={{ y: -3, rotate: -4 }} whileTap={{ scale: .9 }}
-    onDragStart={() => { dragged.current = true; setState('drag'); navigator.vibrate?.(6) }}
+    onDragStart={() => { dragged.current = true; setState('drag'); navigator.vibrate?.(6); play('whoosh') }}
     onDrag={(_, i) => ctrl.set({ rotate: Math.max(-25, Math.min(25, i.velocity.x / 40)) })}
     onDragEnd={() => { comeBack() }}
     onClick={() => { if (dragged.current) { dragged.current = false; return } onTap?.() }}

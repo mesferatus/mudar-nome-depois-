@@ -1252,3 +1252,18 @@ body {
   html.print-note .bn-container { --bn-colors-editor-text: #111 !important; }
 }
 .confetti { position: fixed; inset: 0; z-index: 250; pointer-events: none; overflow: hidden; } .confetti i { position: absolute; top: 0; display: block; }
+/* menu lateral sem cabeçalho: Busca + botão Criar na mesma linha */
+.side-top { display: none; }
+@media (min-width: 900px) {
+  .side .side-top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .side .side-top .search { flex: 1; min-width: 0; margin: 0; }
+  .side .side-top .brand-new { width: 40px; height: 40px; border-radius: 12px; flex: none; }
+  .side { padding-top: 16px; }
+  .app.compact .side .side-top { flex-direction: column; }
+  .app.compact .side .side-top .brand-new { display: grid; }
+}
+.cmt-q { display: block; max-width: 100%; text-align: left; background: color-mix(in srgb, var(--warn) 16%, transparent); border: 0; border-left: 3px solid var(--warn); color: var(--muted); font: inherit; font-size: 12.5px; font-style: italic; padding: 3px 8px; border-radius: 0 6px 6px 0; margin-bottom: 4px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmt-quote-new { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); background: var(--accent-soft); border-radius: 10px; padding: 4px 4px 4px 10px; margin-bottom: 6px; }
+.cmt-quote-new span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes cmt-flash { 0%, 100% { background: transparent } 30% { background: color-mix(in srgb, var(--warn) 35%, transparent) } }
+.cmt-flash { animation: cmt-flash 1.4s ease 2; border-radius: 6px; }
