@@ -6,6 +6,7 @@ import { KaiFace } from '../components/Kai'
 import { addDays, fmt, iso, WD } from '../lib/date'
 import { bestStreak, moodInsight, streak } from '../lib/wellbeing'
 import { play } from '../lib/sound'
+import { brl, catIcon, CATS, goalProgress, monthSpend, parseGasto } from '../lib/life'
 
 const MOODS = [{ v: 1, e: '😣', l: 'Péssimo' }, { v: 2, e: '😕', l: 'Ruim' }, { v: 3, e: '😐', l: 'Ok' }, { v: 4, e: '🙂', l: 'Bem' }, { v: 5, e: '🤩', l: 'Ótimo' }] as const
 const SUGG = [{ icon: '💧', name: 'Beber 2L de água' }, { icon: '📚', name: 'Estudar 30 min' }, { icon: '🧘', name: 'Pausa / respirar' }, { icon: '🏃', name: 'Exercício' }, { icon: '😴', name: 'Dormir antes das 23h' }, { icon: '📵', name: 'Almoço sem tela' }]
@@ -21,6 +22,25 @@ export default function Wellbeing() {
   const habitos = (data.habitos ?? []).filter(h => !h.archived)
   const week = Array.from({ length: 7 }, (_, i) => iso(addDays(new Date(), i - 6)))
   const ins = moodInsight(data)
+  const [gTxt, setGTxt] = useState('')
+  const [mTxt, setMTxt] = useState('')
+  const sp = monthSpend(data)
+  const metas = (data.metas ?? []).filter(m => !m.done)
+  const addGasto = () => {
+    const g = parseGasto(gTxt); if (!g) { toast('Escreva com o valor, ex.: “35 mercado”'); return }
+    replaceAll({ ...data, gastos: [...(data.gastos ?? []), { id: nid(), ...g, date: t }] }); setGTxt(''); play('coin'); toast(`${catIcon(g.cat)} ${brl(g.valor)} em ${g.cat}`)
+  }
+  const addMeta = () => {
+    if (!mTxt.trim()) return
+    const alvo = mTxt.match(/\b(\d+)\b/)?.[1]
+    replaceAll({ ...data, metas: [...(data.metas ?? []), { id: nid(), title: mTxt.trim(), icon: '🎯', alvo: alvo ? +alvo : undefined, feito: 0, createdAt: new Date().toISOString() }] }); setMTxt(''); play('send')
+  }
+  const stepMeta = (id: string, k: number) => {
+    const ms = (data.metas ?? []).map(m => m.id !== id ? m : { ...m, feito: Math.max(0, (m.feito ?? 0) + k) })
+    const m = ms.find(x => x.id === id)!, done = goalProgress(data, m) >= 1
+    replaceAll({ ...data, metas: done ? ms.map(x => x.id === id ? { ...x, done: true } : x) : ms })
+    if (done) { play('fanfare'); toast(`🎯 Meta “${m.title}” batida! A Kai tá orgulhosa 💛`); window.dispatchEvent(new CustomEvent('kairotec:kai', { detail: 'loop' })) } else if (k > 0) play('pop')
+  }
 
   const setMood = (mood: 1 | 2 | 3 | 4 | 5) => {
     const rest = (data.diario ?? []).filter(x => x.date !== t)
@@ -37,7 +57,7 @@ export default function Wellbeing() {
   const add = (name: string, icon = '⭐') => { if (!name.trim()) return; replaceAll({ ...data, habitos: [...(data.habitos ?? []), { id: nid(), name: name.trim(), icon, days: [] }] }); setNovo(''); play('send') }
 
   return <Page>
-    <div className="head"><div><h1>Bem-estar</h1><p>Como você está e o que te faz bem. A Kai cruza isso com a sua produtividade.</p></div></div>
+    <div className="head"><div><h1>Bem-estar</h1><p>Humor, hábitos, metas e gastos. A Kai cruza tudo com a sua produtividade.</p></div></div>
     <div className="wb">
       <Card title="Como você está hoje?" sub={`${WD[new Date().getDay()]}, ${fmt(t)}`}>
         <div className="wb-moods">{MOODS.map(m => <motion.button key={m.v} className={`wb-mood ${hoje?.mood === m.v ? 'on' : ''}`} whileTap={{ scale: .85 }} whileHover={{ y: -3 }} onClick={() => setMood(m.v)}>
@@ -67,6 +87,31 @@ export default function Wellbeing() {
             <div>Humor médio: <b>{MOODS[Math.round(ins.mediaHumor) - 1].e} {ins.mediaHumor.toFixed(1)}</b> em {ins.dias} dias.</div>
             {ins.nBons > 0 && ins.nRuins > 0 && <div>Nos dias bons você concluiu <b>{ins.tarefasBons.toFixed(1)}</b> tarefas; nos difíceis, <b>{ins.tarefasRuins.toFixed(1)}</b>. {ins.tarefasBons > ins.tarefasRuins ? 'Cuidar de você rende! 🌱' : 'Mesmo nos dias difíceis você entrega — orgulho! 💪'}</div>}
           </div></div>}
+      </Card>
+
+      <Card title="Metas" sub={metas.length ? `${metas.length} em andamento` : ''}>
+        {!metas.length && <div className="muted" style={{ fontSize: 13.5 }}>Uma meta grande, como “ler 4 livros” ou “entregar o painel de OTIF”. Ligue a um projeto e o progresso anda sozinho 🎯</div>}
+        <div className="wb-goals">{metas.map(m => { const pr = goalProgress(data, m)
+          return <div key={m.id} className="wb-goal">
+            <div className="row" style={{ gap: 8 }}><span>{m.icon}</span><b style={{ flex: 1 }}>{m.title}</b><small className="muted">{Math.round(pr * 100)}%</small></div>
+            <div className="wb-bar"><motion.i initial={{ width: 0 }} animate={{ width: `${pr * 100}%` }} transition={{ type: 'spring', stiffness: 80, damping: 16 }} /></div>
+            <div className="row" style={{ gap: 6 }}>
+              {m.projectId ? <small className="muted">pelo projeto {data.projects.find(p => p.id === m.projectId)?.name}</small> : <>
+                <button className="btn sm ghost" onClick={() => stepMeta(m.id, -1)} aria-label="Menos um">−</button><small className="muted">{m.feito ?? 0}{m.alvo ? ` de ${m.alvo}` : ''}</small><button className="btn sm" onClick={() => stepMeta(m.id, 1)} aria-label="Mais um">+1</button></>}
+              <select className="input sm" value={m.projectId ?? ''} onChange={e => replaceAll({ ...data, metas: (data.metas ?? []).map(x => x.id === m.id ? { ...x, projectId: e.target.value || undefined } : x) })} style={{ marginLeft: 'auto', maxWidth: 140 }} aria-label="Ligar a projeto">
+                <option value="">Contar à mão</option>{data.projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+              <button className="btn ghost icon sm" title="Arquivar" onClick={() => replaceAll({ ...data, metas: (data.metas ?? []).map(x => x.id === m.id ? { ...x, done: true } : x) })}><Icon n="x" s={13} /></button>
+            </div>
+          </div> })}</div>
+        <div className="row" style={{ gap: 6, marginTop: 10 }}><input className="input" placeholder="Nova meta… (ex.: ler 4 livros)" value={mTxt} onChange={e => setMTxt(e.target.value)} onKeyDown={e => e.key === 'Enter' && addMeta()} style={{ flex: 1 }} /><Btn variant="sm" onClick={addMeta} disabled={!mTxt.trim()}><Icon n="plus" s={14} /></Btn></div>
+      </Card>
+
+      <Card title="Gastos do mês" sub={sp.total ? brl(sp.total) : ''}>
+        <div className="row" style={{ gap: 6 }}><input className="input" placeholder="Ex.: 35 mercado · uber 22,50" value={gTxt} onChange={e => setGTxt(e.target.value)} onKeyDown={e => e.key === 'Enter' && addGasto()} style={{ flex: 1 }} /><Btn variant="sm" onClick={addGasto} disabled={!gTxt.trim()}><Icon n="plus" s={14} /></Btn></div>
+        {!sp.total ? <div className="muted" style={{ fontSize: 13.5, marginTop: 10 }}>Anote aqui ou fale pra Kai: “gastei 30 no mercado”. Ela separa por categoria sozinha 💸</div> : <>
+          <div className="wb-spend">{sp.porCat.map(([c, v]) => <div key={c} className="wb-sp"><span>{catIcon(c)} {c}</span><div className="wb-bar"><motion.i style={{ background: CATS[c]?.cor }} initial={{ width: 0 }} animate={{ width: `${v / sp.total * 100}%` }} /></div><b>{brl(v)}</b></div>)}</div>
+          <div className="wb-glist">{sp.xs.slice(0, 6).map(g => <div key={g.id} className="list-row"><span>{catIcon(g.cat)}</span><span style={{ flex: 1 }}>{g.desc} <small className="muted">· {fmt(g.date)}</small></span><b>{brl(g.valor)}</b>
+            <button className="btn ghost icon sm" title="Apagar" onClick={() => replaceAll({ ...data, gastos: (data.gastos ?? []).filter(x => x.id !== g.id), apagados: [{ id: g.id, at: new Date().toISOString() }, ...(data.apagados ?? [])] })}><Icon n="x" s={12} /></button></div>)}</div></>}
       </Card>
     </div>
   </Page>

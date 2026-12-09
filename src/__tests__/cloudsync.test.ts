@@ -30,3 +30,13 @@ describe('código de pareamento', () => {
     expect(applyPairCode('qualquer coisa')).toBe(false)
   })
 })
+
+describe('mergeData — apagados e hábitos', () => {
+  it('o que foi apagado em um aparelho não volta; dias de hábito se somam', () => {
+    const local = { ...base, updatedAt: '2', tasks: [t('b', 'B')], apagados: [{ id: 'a', at: '2026-12-09' }], habitos: [{ id: 'h', name: 'Água', icon: '💧', days: ['2026-12-01'] }] }
+    const remote = { ...base, updatedAt: '3', tasks: [t('a', 'A'), t('b', 'B')], habitos: [{ id: 'h', name: 'Água', icon: '💧', days: ['2026-12-02'] }] }
+    const m = mergeData(local as Data, remote as Data)
+    expect(m.tasks.map(x => x.id)).toEqual(['b'])
+    expect(m.habitos![0].days).toEqual(['2026-12-01', '2026-12-02'])
+  })
+})

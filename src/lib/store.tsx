@@ -1,4 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+/** Marca ids como apagados (a sincronização não os traz de volta). */
+const tomb = (d: Data, ...ids: string[]) => [...ids.map(id => ({ id, at: new Date().toISOString() })), ...(d.apagados ?? [])].slice(0, 2000)
 import type { Data, Task, CalEvent, Note, Project, Settings } from './types'
 import { iso, addDays, parse } from './date'
 import { syncAll, loadHandles, type SyncState } from './sync'
@@ -184,12 +186,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       mut(d => ({ ...d, tasks: next ? [...upsert(d.tasks, res), next] : upsert(d.tasks, res) }))
       return res
     },
-    removeTask: (id) => { const t = ref.current.tasks.find(x => x.id === id); keep(); mut(d => ({ ...d, tasks: d.tasks.filter(x => x.id !== id) })); undoable(`"${t?.title ?? 'Tarefa'}" excluída`) },
+    removeTask: (id) => { const t = ref.current.tasks.find(x => x.id === id); keep(); mut(d => ({ ...d, tasks: d.tasks.filter(x => x.id !== id), apagados: tomb(d, id) })); undoable(`"${t?.title ?? 'Tarefa'}" excluída`) },
     upsertEvent: (e) => {
       const res = { title: 'Novo evento', date: iso(new Date()), start: '09:00', end: '10:00', ...ref.current.events.find(x => x.id === e.id), ...e, id: e.id ?? uid() } as CalEvent
       mut(d => ({ ...d, events: upsert(d.events, res) })); return res
     },
-    removeEvent: (id) => { keep(); mut(d => ({ ...d, events: d.events.filter(x => x.id !== id) })); undoable('Evento excluído') },
+    removeEvent: (id) => { keep(); mut(d => ({ ...d, events: d.events.filter(x => x.id !== id), apagados: tomb(d, id) })); undoable('Evento excluído') },
     upsertNote: (n) => {
       const prev = ref.current.notes.find(x => x.id === n.id)
       const res = { title: 'Sem título', body: '', folder: 'Geral', tags: [], ...prev, ...n, id: n.id ?? uid(), updatedAt: new Date().toISOString() } as Note
@@ -212,12 +214,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const parentGone = n?.parentId && ref.current.notes.find(x => x.id === n.parentId)?.trashed
       mut(d => ({ ...d, notes: d.notes.map(x => x.id === id || (x.parentId === id && x.trashed) ? { ...x, trashed: false, ...(x.id === id && parentGone ? { parentId: undefined } : {}) } : x) }))
     },
-    purgeNote: (id) => { keep(); mut(d => ({ ...d, notes: d.notes.filter(x => x.id !== id && x.parentId !== id) })); undoable('Excluída para sempre') },
+    purgeNote: (id) => { keep(); mut(d => ({ ...d, notes: d.notes.filter(x => x.id !== id && x.parentId !== id), apagados: tomb(d, id, ...d.notes.filter(x => x.parentId === id).map(x => x.id)) })); undoable('Excluída para sempre') },
     upsertProject: (p) => {
       const res = { name: 'Projeto', color: '#8a8f98', ...ref.current.projects.find(x => x.id === p.id), ...p, id: p.id ?? uid() } as Project
       mut(d => ({ ...d, projects: upsert(d.projects, res) })); return res
     },
-    removeProject: (id) => { keep(); undoable('Projeto removido'); mut(d => ({ ...d, projects: d.projects.filter(x => x.id !== id), tasks: d.tasks.map(t => t.projectId === id ? { ...t, projectId: undefined } : t) })) },
+    removeProject: (id) => { keep(); undoable('Projeto removido'); mut(d => ({ ...d, apagados: tomb(d, id), projects: d.projects.filter(x => x.id !== id), tasks: d.tasks.map(t => t.projectId === id ? { ...t, projectId: undefined } : t) })) },
     startTimer: (taskId, mode = 'pomodoro') => {
       const cur = ref.current.timer
       if (cur) stopTimer()

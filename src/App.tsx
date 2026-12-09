@@ -4,13 +4,14 @@ import { StoreProvider, useStore } from './lib/store'
 import { EditorsProvider, useEditors } from './components/editors'
 import { Icon, spring } from './components/ui'
 import { Logo } from './components/Logo'
-import { KaiBuddy } from './components/Kai'
+import { KaiBuddy, kaiDo } from './components/Kai'
 import { ImportSheet } from './components/ImportSheet'
 import { Meeting } from './components/Meeting'
 import { makeBackup } from './lib/backup'
 import { updateWidget } from './lib/widget'
 import { monthlyReport, prevMonthKey, monthKey } from './lib/monthly'
 import { achievements, OUTFITS } from './lib/wellbeing'
+import { season } from './lib/life'
 import { play, setSoundOn } from './lib/sound'
 import { requestNote } from './lib/nav'
 import { applyPairCode, pullSync } from './lib/cloudsync'
@@ -161,7 +162,6 @@ function Shell() {
   const overdue = data.tasks.filter(t => t.status !== 'done' && t.due && t.due < new Date().toISOString().slice(0, 10)).length
   const [more, setMore] = useState(false)
   useEffect(() => { setSoundOn(data.settings.sounds !== false) }, [data.settings.sounds])
-  useEffect(() => { document.documentElement.dataset.kaiOutfit = data.settings.kaiOutfit ?? '' }, [data.settings.kaiOutfit])
   // dias de uso (para as conquistas) + aviso quando destrava roupinha nova
   useEffect(() => {
     const t = new Date().toISOString().slice(0, 10), dias = live.current.settings.diasDeUso ?? []
@@ -172,7 +172,7 @@ function Shell() {
   useEffect(() => {
     if (prevGot.current !== null && gotIds.length > prevGot.current.length) {
       const novo = achievements(live.current).filter(a => a.got && !prevGot.current!.split(',').includes(a.id))[0]
-      if (novo) { play('fanfare'); setParty(p => p + 1); toast(`🏆 Conquista: ${novo.title}! A Kai ganhou ${OUTFITS[novo.outfit]} — vista ela na tela da Kai`) }
+      if (novo) { play('fanfare'); setParty(p => p + 1); kaiDo('loop'); toast(`🏆 Conquista: ${novo.title}! A Kai ganhou ${OUTFITS[novo.outfit]} — vista ela na tela da Kai`) }
     }
     prevGot.current = gotIds
   }, [gotIds]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -185,6 +185,12 @@ function Shell() {
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useKaiReminders(data, fireReminder)
   useEffect(() => { updateWidget(data) }, [data])
+  // a Kai comemora cada tarefa concluída 🎉
+  const doneCount = data.tasks.filter(t => t.status === 'done').length
+  const prevDone = useRef(doneCount)
+  useEffect(() => { if (doneCount > prevDone.current) kaiDo('cheer'); prevDone.current = doneCount }, [doneCount])
+  // roupinha da estação (Natal, Ano-Novo, Halloween…) quando você não escolheu outra
+  useEffect(() => { const o = data.settings.kaiOutfit; document.documentElement.dataset.kaiOutfit = !o ? season() ?? '' : o }, [data.settings.kaiOutfit])
   // relatório mensal automático: primeiro acesso do mês → página do mês anterior
   useEffect(() => {
     const t = setTimeout(() => {

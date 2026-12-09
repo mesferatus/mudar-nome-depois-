@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { AnimatePresence, motion, useAnimationControls } from 'framer-motion'
+import { createPortal } from 'react-dom'
 import { play } from '../lib/sound'
 
 /*
@@ -7,6 +8,10 @@ import { play } from '../lib/sound'
  * As cores vêm do tema (--kai-body, --kai-ink, --kai-cheek), então ela combina com tudo.
  */
 export type Mood = 'idle' | 'happy' | 'think' | 'sleep' | 'wow'
+/** Gestos/animações da Kai. */
+export type KaiAct = 'wave' | 'hop' | 'spin' | 'look' | 'yawn' | 'cheer' | 'fly' | 'loop' | 'heart'
+/** Pede um gesto para a Kai de qualquer lugar do app: kaiDo('cheer') */
+export const kaiDo = (act: KaiAct) => window.dispatchEvent(new CustomEvent('kairotec:kai', { detail: act }))
 
 /** A Kai evolui com o uso: cada conversa, ação e frase ensinada dá XP. */
 export const KAI_LEVELS = [
@@ -50,6 +55,14 @@ function Outfit({ o }: { o: string }) {
     case 'coroa': return <g><path d="M19 17 L22 5 L27.5 12 L32 2 L36.5 12 L42 5 L45 17 Z" fill="#ffd36b" stroke="#e0a43a" strokeWidth="1" strokeLinejoin="round" /><circle cx="32" cy="12" r="1.8" fill="#ff6b8b" /><circle cx="24" cy="13" r="1.3" fill="#7fc8ff" /><circle cx="40" cy="13" r="1.3" fill="#7fc8ff" /></g>
     case 'astronauta': return <g><circle cx="32" cy="35" r="27" fill="#bfe3ff" fillOpacity=".22" stroke="#e8f4ff" strokeWidth="2.4" /><path d="M14 22 q4 -8 12 -10" stroke="#fff" strokeOpacity=".75" strokeWidth="2.4" fill="none" strokeLinecap="round" /></g>
     case 'flor': return <g transform="translate(46 20)">{[0, 72, 144, 216, 288].map(a => <circle key={a} cx={Math.cos(a * Math.PI / 180) * 3.6} cy={Math.sin(a * Math.PI / 180) * 3.6} r="3" fill="#fff" />)}<circle r="2.4" fill="#ffd36b" /></g>
+    // da estação (aparecem sozinhas na época, se você não escolheu outra roupa)
+    case 'natal': return <g><path d="M15 22 Q20 2 42 4 Q54 6 56 20 Q46 12 34 15 Q24 17 15 22Z" fill="#e5484d" /><path d="M13 23 Q32 13 51 21" stroke="#fff" strokeWidth="5" fill="none" strokeLinecap="round" /><circle cx="56" cy="21" r="4" fill="#fff" />
+      <path d="M14 50 Q32 60 50 50 L50 54 Q32 64 14 54Z" fill="#3fa564" /><path d="M42 54 v7 h4 v-6" fill="#3fa564" /></g>
+    case 'anonovo': return <g><path d="M20 22 L24 5 L44 5 L48 22Z" fill="#2b2b3a" /><rect x="22" y="15" width="24" height="3.4" fill="#ffd36b" /><ellipse cx="34" cy="22" rx="18" ry="3.4" fill="#2b2b3a" />
+      {[[10, 14, '#ffd36b'], [56, 10, '#ff8fab'], [8, 30, '#7fc8ff']].map(([x, y, c], i) => <motion.circle key={i} cx={x as number} cy={y as number} r="1.8" fill={c as string} animate={{ opacity: [0, 1, 0], scale: [.4, 1.4, .4] }} transition={{ repeat: Infinity, duration: 1.6, delay: i * .4 }} />)}</g>
+    case 'halloween': return <g><path d="M18 20 Q32 -6 46 18 Z" fill="#5b3fa0" /><ellipse cx="32" cy="20" rx="20" ry="4.5" fill="#5b3fa0" /><rect x="22" y="15" width="20" height="3.4" fill="#ff9f3d" /></g>
+    case 'carnaval': return <g><path d="M15 31 q8 -6 15 1 q2 2 4 0 q7 -7 15 -1 q-2 9 -10 9 q-5 0 -7 -4 q-2 4 -7 4 q-8 0 -10 -9z" fill="#c35bd9" /><circle cx="24" cy="35" r="3" fill="var(--kai-body)" /><circle cx="40" cy="35" r="3" fill="var(--kai-body)" /><path d="M48 30 q8 -14 4 -22 M50 28 q10 -8 12 -16" stroke="#ffd36b" strokeWidth="2" fill="none" /></g>
+    case 'junina': return <g><path d="M8 22 Q32 -2 56 22 Q32 14 8 22Z" fill="#e0b46a" /><path d="M10 21 Q32 12 54 21" stroke="#c4542f" strokeWidth="2.2" fill="none" /><circle cx="22" cy="44" r="1" fill="#6b3b1f" /><circle cx="42" cy="45" r="1" fill="#6b3b1f" /></g>
     default: return null
   }
 }
@@ -92,7 +105,7 @@ function Extra({ form, back }: { form: string; back?: boolean }) {
 }
 const HAS_OWN_TOP = new Set(['cafe', 'nuvem', 'morango', 'abobora', 'bruxinha', 'jardim', 'vinho', 'noite', 'oliva', 'creme', 'gotico', 'lavanda'])
 
-export function KaiFace({ size = 48, mood = 'idle', look = { x: 0, y: 0 }, level = 0, form: forced }: { size?: number; mood?: Mood; look?: { x: number; y: number }; level?: number; form?: string }) {
+export function KaiFace({ size = 48, mood = 'idle', look = { x: 0, y: 0 }, level = 0, form: forced, act }: { size?: number; mood?: Mood; look?: { x: number; y: number }; level?: number; form?: string; act?: KaiAct }) {
   const lv = kaiLevel(level).n
   const themeForm = useKaiForm(), form = forced ?? themeForm, outfit = useOutfit()
   const [blink, setBlink] = useState(false)
@@ -117,8 +130,10 @@ export function KaiFace({ size = 48, mood = 'idle', look = { x: 0, y: 0 }, level
     <Body form={form} />
     <path d="M22 19c-5 3-8 8-8.5 14" stroke="#fff" strokeOpacity=".35" strokeWidth="3" fill="none" strokeLinecap="round" />
     {/* bracinhos */}
-    <path d="M11 40q-5 1-5 5" stroke="var(--kai-body)" strokeWidth="5" strokeLinecap="round" fill="none" />
-    <path d="M53 40q5 1 5 5" stroke="var(--kai-body)" strokeWidth="5" strokeLinecap="round" fill="none" />
+    <motion.path d="M11 40q-5 1-5 5" stroke="var(--kai-body)" strokeWidth="5" strokeLinecap="round" fill="none" style={{ transformOrigin: '11px 40px' }}
+      animate={act === 'fly' || act === 'cheer' ? { rotate: [0, 60, 40, 60] } : { rotate: 0 }} transition={{ duration: .5, repeat: act === 'cheer' ? 2 : 0 }} />
+    <motion.path d="M53 40q5 1 5 5" stroke="var(--kai-body)" strokeWidth="5" strokeLinecap="round" fill="none" style={{ transformOrigin: '53px 40px' }}
+      animate={act === 'wave' ? { rotate: [0, -110, -70, -110, -70, 0] } : act === 'fly' || act === 'cheer' ? { rotate: [0, -60, -40, -60] } : { rotate: 0 }} transition={{ duration: act === 'wave' ? 1.3 : .5, repeat: act === 'cheer' ? 2 : 0 }} />
     {eye(25)}{eye(39)}
     <ellipse cx="19.5" cy="43" rx="4" ry="2.4" fill="var(--kai-cheek)" opacity=".75" />
     <ellipse cx="44.5" cy="43" rx="4" ry="2.4" fill="var(--kai-cheek)" opacity=".75" />
@@ -133,6 +148,7 @@ export function KaiFace({ size = 48, mood = 'idle', look = { x: 0, y: 0 }, level
     {lv >= 3 && <path d="M15 49 Q32 58 49 49 L49 53 Q32 62 15 53 Z" fill="var(--kai-cheek)" opacity=".9" />}
     {lv >= 4 && <g stroke="var(--kai-ink)" strokeWidth="1.6" fill="none" opacity=".85"><circle cx="25" cy="36" r="6" /><circle cx="39" cy="36" r="6" /><path d="M31 36h2" /></g>}
     {lv >= 5 && <g fill="var(--kai-star)">{[[20, 13], [26, 9], [32, 8], [38, 9], [44, 13]].map(([x, y], i) => <path key={i} transform={`translate(${x} ${y}) scale(.55)`} d="M0 -5 l1.5 3.3 3.6.4-2.7 2.4.8 3.6-3.2-1.8-3.2 1.8.8-3.6-2.7-2.4 3.6-.4z" />)}</g>}
+    {act === 'yawn' && <motion.ellipse cx="32" cy="47" rx="3" fill="var(--kai-ink)" initial={{ ry: 0 }} animate={{ ry: [0, 4, 4, 0] }} transition={{ duration: 1.4 }} />}
     {mood === 'sleep' && <motion.text x="48" y="18" fontSize="10" fill="var(--kai-ink)" opacity=".6" animate={{ y: [18, 12, 18], opacity: [.2, .7, .2] }} transition={{ repeat: Infinity, duration: 2.4 }}>z</motion.text>}
   </svg>
 }
@@ -151,38 +167,132 @@ function useLook(ref: React.RefObject<HTMLElement>) {
   return look
 }
 
+/** Fumacinha, estrelinhas e corações que saem da Kai (camada por cima de tudo). */
+type Puff = { id: number; x: number; y: number; kind: 'smoke' | 'spark' | 'heart' | 'star'; dx: number; dy: number; r: number }
+let puffId = 0
+function Particles({ puffs }: { puffs: Puff[] }) {
+  return createPortal(<div className="kai-fx" aria-hidden>
+    <AnimatePresence>{puffs.map(p => <motion.span key={p.id} className={`kai-p ${p.kind}`} style={{ left: p.x, top: p.y }}
+      initial={{ opacity: p.kind === 'smoke' ? .7 : 1, scale: p.kind === 'smoke' ? .5 : .3, x: '-50%', y: '-50%', rotate: 0 }}
+      animate={{ opacity: 0, scale: p.kind === 'smoke' ? 1.8 : 1.1, x: `calc(-50% + ${p.dx}px)`, y: `calc(-50% + ${p.dy}px)`, rotate: p.r }}
+      transition={{ duration: p.kind === 'smoke' ? .9 : 1.1, ease: 'easeOut' }}>{p.kind === 'heart' ? '💛' : p.kind === 'star' ? '✦' : ''}</motion.span>)}</AnimatePresence>
+  </div>, document.body)
+}
+
 /**
- * Kai arrastável: arraste para onde quiser — ao soltar ela volta voando com um foguetinho.
- * Um toque abre a conversa.
+ * Kai arrastável e viva:
+ *  • arraste para onde quiser — ao soltar ela vira na direção de casa, liga o foguetinho e volta voando,
+ *    deixando um rastro de fumaça e estrelinhas, e pousa com um "boing";
+ *  • sozinha ela acena, pula, gira, olha em volta e boceja; depois de um tempo parada, cochila;
+ *  • toque rápido abre a conversa; segurar solta coraçõezinhos;
+ *  • o app pode pedir gestos (kaiDo('cheer') ao concluir uma tarefa, 'loop' em conquistas…).
  */
 export function KaiBuddy({ size = 44, onTap, label = 'Falar com a Kai', mood: forced, level = 0 }: { size?: number; onTap?: () => void; label?: string; mood?: Mood; level?: number }) {
   const ref = useRef<HTMLButtonElement>(null)
   const look = useLook(ref)
   const ctrl = useAnimationControls()
   const [state, setState] = useState<'idle' | 'drag' | 'fly' | 'land'>('idle')
-  const dragged = useRef(false)
-  const mood: Mood = state === 'drag' ? 'wow' : state === 'land' ? 'happy' : forced ?? 'idle'
+  const [act, setAct] = useState<KaiAct>()
+  const [puffs, setPuffs] = useState<Puff[]>([])
+  const [dozing, setDozing] = useState(false)
+  const [angle, setAngle] = useState(0)
+  const dragged = useRef(false), busy = useRef(false), lastMove = useRef(Date.now())
+  const mood: Mood = state === 'drag' ? 'wow' : state === 'land' || act === 'cheer' || act === 'loop' || act === 'heart' ? 'happy' : state === 'fly' ? 'wow' : dozing ? 'sleep' : forced ?? 'idle'
+  const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
-  const comeBack = async () => {
-    setState('fly')
-    await ctrl.start({ x: 0, y: 0, rotate: 0, transition: { type: 'spring', stiffness: 160, damping: 14, mass: .8 } })
-    setState('land'); navigator.vibrate?.(10); play('boing')
-    await ctrl.start({ scaleY: [1, .82, 1.08, 1], scaleX: [1, 1.14, .96, 1], transition: { duration: .45 } })
-    setState('idle')
+  const emit = (kind: Puff['kind'], n = 1, spread = 30) => {
+    const r = ref.current?.getBoundingClientRect(); if (!r || reduce) return
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2
+    const fresh = Array.from({ length: n }, () => {
+      const a = Math.random() * Math.PI * 2
+      return { id: ++puffId, kind, r: (Math.random() - .5) * 90, x: cx + (kind === 'smoke' ? Math.sin(angle) * -r.width * .45 : 0), y: cy + (kind === 'smoke' ? Math.cos(angle) * r.height * .45 : 0),
+        dx: kind === 'heart' ? (Math.random() - .5) * spread : Math.cos(a) * spread, dy: kind === 'heart' ? -30 - Math.random() * spread : Math.sin(a) * spread }
+    })
+    setPuffs(p => [...p.slice(-40), ...fresh])
+    const ids = new Set(fresh.map(f => f.id)); setTimeout(() => setPuffs(p => p.filter(x => !ids.has(x.id))), 1200)
   }
 
-  return <motion.button ref={ref} className={`kai-buddy ${state}`} aria-label={label} title={label}
-    drag dragMomentum={false} animate={ctrl} whileHover={{ y: -3, rotate: -4 }} whileTap={{ scale: .9 }}
-    onDragStart={() => { dragged.current = true; setState('drag'); navigator.vibrate?.(6); play('whoosh') }}
+  const doAct = async (a: KaiAct) => {
+    if (busy.current || state !== 'idle') return
+    busy.current = true; setDozing(false); lastMove.current = Date.now(); setAct(a)
+    try {
+      if (a === 'hop') await ctrl.start({ y: [0, -14, 0, -5, 0], scaleY: [1, 1.08, .9, 1.04, 1], transition: { duration: .7 } })
+      else if (a === 'spin') await ctrl.start({ rotate: [0, 360], transition: { duration: .8, ease: 'easeInOut' } })
+      else if (a === 'look') await ctrl.start({ rotate: [0, -10, 10, 0], transition: { duration: 1.4 } })
+      else if (a === 'cheer') { emit('star', 8, 46); play('pop'); await ctrl.start({ y: [0, -18, 0, -10, 0], rotate: [0, -8, 8, 0], transition: { duration: .9 } }) }
+      else if (a === 'heart') { emit('heart', 5, 30); await ctrl.start({ scale: [1, 1.15, 1], transition: { duration: .5 } }) }
+      else if (a === 'loop') {
+        // pirueta no ar com foguete
+        setState('fly'); setAngle(0); play('whoosh')
+        const tick = setInterval(() => emit('smoke', 1, 10), 55)
+        await ctrl.start({ y: [0, -60, -90, -60, 0], x: [0, 30, 0, -30, 0], rotate: [0, 90, 180, 270, 360], transition: { duration: 1.3, ease: 'easeInOut' } })
+        clearInterval(tick); emit('star', 10, 50); setState('land'); play('boing')
+        await ctrl.start({ scaleY: [1, .8, 1.08, 1], scaleX: [1, 1.15, .96, 1], rotate: 0, transition: { duration: .45 } }); setState('idle')
+      } else await new Promise(r => setTimeout(r, a === 'wave' ? 1300 : 1400))
+    } finally { setAct(undefined); busy.current = false; ctrl.set({ rotate: 0 }) }
+  }
+
+  // vida própria: um gesto aleatório a cada 9–18 s; cochila depois de 2 min sem mexer o mouse
+  useEffect(() => {
+    if (reduce) return
+    const bump = () => { lastMove.current = Date.now(); setDozing(false) }
+    window.addEventListener('pointermove', bump, { passive: true }); window.addEventListener('keydown', bump)
+    let t: ReturnType<typeof setTimeout>
+    const loop = () => {
+      t = setTimeout(() => {
+        if (document.visibilityState === 'visible') {
+          if (Date.now() - lastMove.current > 120000) setDozing(true)
+          else doAct((['wave', 'hop', 'look', 'yawn', 'spin', 'hop', 'wave'] as KaiAct[])[Math.floor(Math.random() * 7)])
+        }
+        loop()
+      }, 9000 + Math.random() * 9000)
+    }
+    loop()
+    return () => { clearTimeout(t); window.removeEventListener('pointermove', bump); window.removeEventListener('keydown', bump) }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // gestos pedidos pelo app
+  useEffect(() => {
+    const h = (e: Event) => doAct((e as CustomEvent<KaiAct>).detail)
+    window.addEventListener('kairotec:kai', h); return () => window.removeEventListener('kairotec:kai', h)
+  }) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const comeBack = async (pos: { x: number; y: number }) => {
+    // vira o "nariz" para casa: o foguete fica do lado oposto
+    const a = Math.atan2(-pos.x, pos.y), deg = a * 180 / Math.PI
+    setAngle(a); setState('fly'); setAct('fly'); play('whoosh')
+    const dist = Math.hypot(pos.x, pos.y)
+    await ctrl.start({ rotate: Math.max(-70, Math.min(70, -deg * .5)), y: pos.y + 6, transition: { duration: .18 } }) // agacha e mira
+    const tick = setInterval(() => emit('smoke', 1, 12), 45)
+    await ctrl.start({ x: 0, y: 0, transition: { type: 'spring', stiffness: dist > 400 ? 110 : 160, damping: 15, mass: .9 } })
+    clearInterval(tick); emit('star', 6, 34)
+    setState('land'); setAct(undefined); navigator.vibrate?.(10); play('boing')
+    await ctrl.start({ rotate: 0, scaleY: [1, .78, 1.1, 1], scaleX: [1, 1.18, .95, 1], transition: { duration: .5 } })
+    setState('idle')
+  }
+  const press = useRef<ReturnType<typeof setTimeout>>()
+
+  return <><motion.button ref={ref} className={`kai-buddy ${state}`} aria-label={label} title={label}
+    drag dragMomentum={false} animate={ctrl} whileHover={state === 'idle' ? { y: -3, rotate: -4 } : undefined} whileTap={{ scale: .9 }}
+    onPointerDown={() => { press.current = setTimeout(() => { dragged.current = true; doAct('heart') }, 550) }}
+    onPointerUp={() => clearTimeout(press.current)}
+    onDragStart={() => { clearTimeout(press.current); dragged.current = true; busy.current = false; setAct(undefined); setDozing(false); setState('drag'); navigator.vibrate?.(6); play('whoosh') }}
     onDrag={(_, i) => ctrl.set({ rotate: Math.max(-25, Math.min(25, i.velocity.x / 40)) })}
-    onDragEnd={() => { comeBack() }}
+    onDragEnd={(_, i) => { comeBack(i.offset) }}
     onClick={() => { if (dragged.current) { dragged.current = false; return } onTap?.() }}
     style={{ width: size, height: size }}>
-    <motion.span className="kai-bob" animate={state === 'idle' ? { y: [0, -2.5, 0] } : { y: 0 }} transition={{ repeat: state === 'idle' ? Infinity : 0, duration: 2.6, ease: 'easeInOut' }}>
-      <KaiFace size={size} mood={mood} look={look} level={level} />
+    <motion.span className="kai-bob" animate={state === 'idle' && !act ? { y: [0, -2.5, 0] } : { y: 0 }} transition={{ repeat: state === 'idle' && !act ? Infinity : 0, duration: dozing ? 4 : 2.6, ease: 'easeInOut' }}>
+      <KaiFace size={size} mood={mood} look={act === 'look' ? { x: Math.sin(Date.now() / 300), y: 0 } : look} level={level} act={act} />
     </motion.span>
-    <AnimatePresence>{state === 'fly' && <motion.span className="kai-rocket" initial={{ opacity: 0, scaleY: .3 }} animate={{ opacity: 1, scaleY: [1, 1.35, 1] }} exit={{ opacity: 0, scaleY: .2 }} transition={{ scaleY: { repeat: Infinity, duration: .18 } }}>
-      <svg width={size * .5} height={size * .7} viewBox="0 0 20 28"><path d="M10 0C14 8 17 13 10 28 3 13 6 8 10 0z" fill="#ffb347" /><path d="M10 6c2.5 5 4 8 0 17-4-9-2.5-12 0-17z" fill="#fff3b0" /></svg>
+    <AnimatePresence>{state === 'fly' && <motion.span className="kai-rocket" initial={{ opacity: 0, scale: .3 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: .2 }}>
+      <svg width={size * .62} height={size * .95} viewBox="0 0 26 38" style={{ overflow: 'visible' }}>
+        {/* foguetinho nas costas */}
+        <rect x="8" y="0" width="10" height="12" rx="4" fill="#e8ecf5" stroke="#9aa3b8" strokeWidth="1" /><path d="M8 9 l-4 5 h4z M18 9 l4 5 h-4z" fill="#ff6b8b" /><circle cx="13" cy="5" r="2" fill="#7fc8ff" />
+        {/* chama tremendo */}
+        <motion.g style={{ transformOrigin: '13px 12px' }} animate={{ scaleY: [1, 1.45, .9, 1.3, 1], scaleX: [1, .85, 1.1, .9, 1] }} transition={{ repeat: Infinity, duration: .22 }}>
+          <path d="M13 12C18 19 20 25 13 38 6 25 8 19 13 12z" fill="#ff8a3d" /><path d="M13 15c3 5 4 9 0 17-4-8-3-12 0-17z" fill="#ffd36b" /><path d="M13 18c1.5 3 2 5 0 9-2-4-1.5-6 0-9z" fill="#fff8d6" />
+        </motion.g>
+      </svg>
     </motion.span>}</AnimatePresence>
-  </motion.button>
+    {dozing && <motion.span className="kai-zz" initial={{ opacity: 0 }} animate={{ opacity: [0, 1, 0], y: [0, -14], x: [0, 6] }} transition={{ repeat: Infinity, duration: 2.4 }}>z</motion.span>}
+  </motion.button><Particles puffs={puffs} /></>
 }

@@ -15,7 +15,8 @@ import { parseQuick } from './parse'
 import { metrics } from './metrics'
 import { eventsOn } from './recur'
 import { addDays, fmt, iso, startOfWeek, WD } from './date'
-import { predict, train, type Model } from './kaiml'
+import { accuracy, predict, train, type Model } from './kaiml'
+import { brl, goalProgress, parseGasto, weeklyReview, monthSpend } from './life'
 
 export type Taught = { frase: string; intent: string }
 export interface KaiReply {
@@ -27,6 +28,9 @@ export interface KaiReply {
   tema?: string
   recibo?: boolean
   reuniao?: string
+  foco?: boolean
+  confianca?: number
+  ml?: boolean
 }
 
 export const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^\w\s#!~:/-]/g, ' ').replace(/\s+/g, ' ').trim()
@@ -186,6 +190,43 @@ export const INTENTS: Intent[] = [
     run: ({ text }) => ({ acoes: [], reuniao: text.replace(/^.*?reuni[aã]o\s*(de|sobre|com)?\s*/i, '').trim() || undefined, texto: 'Abrindo o modo reunião ⏱️ Eu anoto as tarefas no final!' }) },
   { id: 'recibo', label: 'Imprimir o recibo do dia', exemplo: 'imprime meu dia', peso: 2, regras: [/\b(imprime|imprimir|imprima|recibo|maquina de escrever|resumo do dia)\b/],
     run: () => ({ acoes: [], recibo: true, texto: 'Ligando a impressorinha… 🧾✨' }) },
+  { id: 'gasto', label: 'Anotar um gasto', exemplo: 'gastei 35 no mercado', peso: 3, regras: [/\b(gastei|paguei|comprei|torrei|despesa|gasto de)\b/],
+    run: ({ d, text, now }) => {
+      if (/\b(quanto|resumo|total|meus gastos)\b/.test(norm(text))) {
+        const m = monthSpend(d, iso(now).slice(0, 7))
+        return { acoes: [], texto: m.total ? `Neste mês você gastou ${brl(m.total)} 💸\n${list(m.porCat.slice(0, 4).map(([c, v]) => `${c}: ${brl(v)}`), '')}` : 'Nenhum gasto anotado neste mês ainda 🌱' }
+      }
+      const g = parseGasto(text)
+      if (!g) return { acoes: [], texto: 'Quanto foi e com o quê? Ex.: “gastei 35 no mercado”.' }
+      return { acoes: [{ tipo: 'gasto', valor: g.valor, desc: g.desc, cat: g.cat, data: today(now) }], texto: `Anoto ${brl(g.valor)} em ${g.cat} (${g.desc})?` }
+    } },
+  { id: 'gastos', label: 'Ver meus gastos', exemplo: 'quanto gastei esse mês?', peso: 2, regras: [/\b(quanto gastei|meus gastos|gastos do mes|resumo (de|dos) gastos)\b/],
+    run: ({ d, now }) => {
+      const m = monthSpend(d, iso(now).slice(0, 7))
+      return { acoes: [], texto: m.total ? `Neste mês você gastou ${brl(m.total)} 💸\n${list(m.porCat.slice(0, 4).map(([c, v]) => `${c}: ${brl(v)}`), '')}` : 'Nenhum gasto anotado neste mês ainda 🌱' }
+    } },
+  { id: 'meta', label: 'Criar ou ver metas', exemplo: 'minha meta é ler 4 livros até dezembro', peso: 2, regras: [/\b(meta|metas|objetivo|objetivos|okr)\b/],
+    run: ({ d, text, now }) => {
+      const n = norm(text), ms = (d.metas ?? []).filter(m => !m.done)
+      if (/\b(como|quais|minhas|ver|status)\b/.test(n) && !/\b(e|sera)\s+\w/.test(n.replace(/^.*?\bmeta\b/, ''))) {
+        return { acoes: [], texto: ms.length ? `Suas metas 🎯\n${list(ms.map(m => `${m.title} — ${Math.round(goalProgress(d, m) * 100)}%`), '')}` : 'Você ainda não tem metas. Diga, por ex.: “minha meta é ler 4 livros até dezembro”.' }
+      }
+      const rest = text.replace(/^.*?\b(meta|objetivo|okr)s?\b\s*(e|é|eh|de|:|nova|do mes)?\s*/i, '')
+      const p = parseQuick(clean(rest), d.projects, now), alvo = rest.match(/\b(\d+)\s+\w+/)?.[1]
+      const titulo = cap((p.title || rest).replace(/\s+(ate|até)\s*$/i, '').trim())
+      if (!titulo) return { acoes: [], texto: 'Qual é a meta? Ex.: “minha meta é ler 4 livros até dezembro”.' }
+      return { acoes: [{ tipo: 'criar_meta', titulo, prazo: p.date, alvo: alvo ? +alvo : undefined }], texto: `Que meta linda! 🎯 Crio “${titulo}”?` }
+    } },
+  { id: 'revisao', label: 'Revisão da semana', exemplo: 'faz minha revisão da semana', peso: 3, regras: [/\b(revisao|retrospectiva|retro)\b/, /\bcomo foi (a |minha )?semana\b/],
+    run: ({ d, now }) => {
+      const r = weeklyReview(d, now)
+      return { acoes: [{ tipo: 'criar_nota', titulo: r.title, conteudo: r.body }], texto: `Montei sua revisão: ${r.feitas} ${r.feitas === 1 ? 'coisa feita' : 'coisas feitas'} e ${r.travadas} ${r.travadas === 1 ? 'pendência' : 'pendências'}. Salvo como nota? 📝` }
+    } },
+  { id: 'foco', label: 'Começar um foco (Pomodoro)', exemplo: 'quero focar 25 minutos', peso: 2, regras: [/\b(pomodoro|focar|modo foco|me concentrar|concentrar)\b/],
+    run: ({ d, now }) => {
+      const t = priorities(d, now)[0]
+      return t ? { acoes: [], foco: true, texto: `Bora! 🍅 25 minutos em “${t.title}”. Eu fico quietinha aqui.` } : { acoes: [], texto: 'Você não tem tarefas abertas para focar 🌿 Cria uma e eu cronometro!' }
+    } },
   { id: 'tema', label: 'Trocar o tema', exemplo: 'muda o tema para morango', regras: [/\b(tema|cor do app|visual)\b/],
     run: ({ n }) => {
       const T: Record<string, string> = { cafe: 'cafe', vinho: 'vinho', oliva: 'oliva', noite: 'noite', creme: 'creme', morango: 'morango', nuvem: 'nuvem', jardim: 'jardim', lavanda: 'lavanda', bruxinha: 'bruxinha', gotico: 'gotico', abobora: 'abobora' }
@@ -195,25 +236,39 @@ export const INTENTS: Intent[] = [
 ]
 
 /** Frases de exemplo para o modelo de aprendizado de máquina (o que você ensina soma a isso). */
-const TREINO: Record<string, string[]> = {
-  ajuda: ['o que voce sabe fazer', 'me ajuda', 'quais comandos', 'como funciona', 'o que da pra pedir'],
-  oi: ['oi', 'ola kai', 'bom dia', 'e ai tudo bem', 'opa'],
-  valeu: ['obrigada', 'valeu', 'muito obrigado', 'amei', 'perfeito'],
-  criar: ['cria uma tarefa', 'adiciona tarefa', 'anota isso', 'me lembra de ligar', 'marca uma reuniao', 'nova tarefa', 'coloca na agenda', 'preciso fazer', 'agenda uma call'],
-  mover: ['adia essa tarefa', 'muda o prazo', 'passa pra semana que vem', 'empurra pra segunda', 'remarca o relatorio', 'joga pra frente'],
-  concluir: ['terminei', 'ja fiz', 'pode marcar como feito', 'finalizei o relatorio', 'acabei', 'entreguei'],
-  dia: ['o que tenho hoje', 'minha agenda', 'tenho reuniao amanha', 'quais compromissos', 'o que tem pra sexta', 'como ta meu dia'],
-  semana: ['como esta minha semana', 'proximos dias', 'visao da semana', 'resumo da semana'],
-  atrasadas: ['o que esta atrasado', 'tarefas vencidas', 'perdi algum prazo', 'o que passou do prazo', 'pendencias atrasadas'],
-  prioridade: ['por onde comeco', 'o que faco agora', 'qual a prioridade', 'o que e mais urgente', 'me da um foco'],
-  risco: ['tem algo em risco', 'o que pode atrasar', 'ta apertado', 'algum perigo'],
-  progresso: ['como estou indo', 'meus numeros', 'quantas tarefas tenho', 'meu desempenho', 'estou produtiva'],
-  resumo: ['faz um resumo pro gestor', 'status da semana', 'relatorio pro chefe', 'report pro teams'],
-  planejar: ['planeja minha semana', 'organiza meu dia', 'distribui as tarefas', 'cria blocos de foco'],
-  buscar: ['procura nas notas', 'onde anotei', 'acha a nota', 'busca sobre estoque'],
-  lembrete: ['me lembra de ligar', 'me avisa daqui a pouco', 'lembrete pra amanha', 'me lembra em 30 minutos', 'nao me deixa esquecer'],
-  recibo: ['imprime meu dia', 'quero o recibo', 'imprime o resumo', 'maquina de escrever'],
-  tema: ['muda o tema', 'troca a cor', 'quero outro visual', 'tema morango'],
+const BASE: Record<string, string[]> = {
+  ajuda: ['o que voce sabe fazer', 'me ajuda', 'quais comandos', 'como funciona', 'o que da pra pedir', 'como te uso', 'quais sao suas funcoes', 'nao sei o que pedir', 'me ensina a usar'],
+  oi: ['oi', 'ola kai', 'bom dia', 'e ai tudo bem', 'opa', 'boa tarde', 'boa noite', 'oie', 'tudo bom', 'cheguei'],
+  valeu: ['obrigada', 'valeu', 'muito obrigado', 'amei', 'perfeito', 'brigadao', 'show', 'otimo obrigada', 'voce e demais'],
+  criar: ['cria uma tarefa', 'adiciona tarefa', 'anota isso', 'marca uma reuniao', 'nova tarefa', 'coloca na agenda', 'preciso fazer', 'agenda uma call',
+    'bota na lista', 'tenho que entregar', 'inclui uma atividade', 'registra uma pendencia', 'cadastra tarefa', 'quero adicionar uma tarefa', 'nova atividade pra sexta'],
+  mover: ['adia essa tarefa', 'muda o prazo', 'passa pra semana que vem', 'empurra pra segunda', 'remarca o relatorio', 'joga pra frente', 'prorroga a entrega', 'nao vou conseguir hoje deixa pra amanha', 'troca a data', 'atrasa um dia'],
+  concluir: ['terminei', 'ja fiz', 'pode marcar como feito', 'finalizei o relatorio', 'acabei', 'entreguei', 'pronto ta feito', 'resolvido', 'consegui terminar', 'fechei a planilha', 'enviei o relatorio'],
+  dia: ['o que tenho hoje', 'minha agenda', 'tenho reuniao amanha', 'quais compromissos', 'o que tem pra sexta', 'como ta meu dia', 'tenho algo marcado', 'que horas e a reuniao', 'qual meu proximo compromisso', 'to livre amanha'],
+  semana: ['como esta minha semana', 'proximos dias', 'visao da semana', 'resumo da semana', 'o que vem por ai', 'agenda da semana', 'semana que vem ta cheia'],
+  atrasadas: ['o que esta atrasado', 'tarefas vencidas', 'perdi algum prazo', 'o que passou do prazo', 'pendencias atrasadas', 'to devendo alguma coisa', 'esqueci algo', 'o que ficou pra tras'],
+  prioridade: ['por onde comeco', 'o que faco agora', 'qual a prioridade', 'o que e mais urgente', 'me da um foco', 'to perdida', 'o que e mais importante', 'qual a proxima tarefa', 'me orienta'],
+  risco: ['tem algo em risco', 'o que pode atrasar', 'ta apertado', 'algum perigo', 'vou dar conta', 'tem gargalo', 'capacidade da semana'],
+  progresso: ['como estou indo', 'meus numeros', 'quantas tarefas tenho', 'meu desempenho', 'estou produtiva', 'quantas entreguei', 'meu otif', 'minha taxa de entrega'],
+  resumo: ['faz um resumo pro gestor', 'status da semana', 'relatorio pro chefe', 'report pro teams', 'texto pra mandar pra lider', 'status report', 'atualizacao pro time'],
+  planejar: ['planeja minha semana', 'organiza meu dia', 'distribui as tarefas', 'cria blocos de foco', 'monta minha agenda', 'encaixa as tarefas no calendario', 'me ajuda a organizar'],
+  buscar: ['procura nas notas', 'onde anotei', 'acha a nota', 'busca sobre estoque', 'tenho alguma anotacao sobre', 'encontra o documento', 'pesquisa nas paginas'],
+  lembrete: ['me lembra de ligar', 'me avisa daqui a pouco', 'lembrete pra amanha', 'me lembra em 30 minutos', 'nao me deixa esquecer', 'me cutuca depois', 'avisa quando der 15h', 'me chama em uma hora'],
+  reuniao: ['comecar reuniao', 'abre o modo reuniao', 'vou entrar numa call', 'ata da reuniao', 'inicia a reuniao de alinhamento'],
+  recibo: ['imprime meu dia', 'quero o recibo', 'imprime o resumo', 'maquina de escrever', 'extrato do dia', 'cupom do dia'],
+  tema: ['muda o tema', 'troca a cor', 'quero outro visual', 'tema morango', 'deixa rosa', 'modo escuro', 'muda a aparencia'],
+  gasto: ['gastei 30 no mercado', 'paguei a conta de luz', 'comprei um lanche', 'anota um gasto', 'uber 25 reais', 'despesa com farmacia', 'torrei 50 no ifood', 'foi 80 de gasolina'],
+  gastos: ['quanto gastei', 'meus gastos do mes', 'resumo financeiro', 'onde to gastando mais', 'quanto foi com comida', 'como estao minhas financas'],
+  meta: ['minha meta e', 'quero criar um objetivo', 'como estao minhas metas', 'meta do mes', 'objetivo do trimestre', 'quero ler 5 livros esse ano', 'progresso das metas'],
+  revisao: ['revisao da semana', 'como foi minha semana', 'retrospectiva', 'faz uma retro', 'fechamento da semana', 'o que deu certo essa semana'],
+  foco: ['quero focar', 'comeca um pomodoro', 'modo foco', 'preciso me concentrar', 'liga o cronometro', '25 minutos de foco', 'me ajuda a nao procrastinar'],
+}
+/** Quanto o modelo acerta frases que nunca viu (validação "deixa um de fora"), em %. */
+/** Exemplos de fábrica + o exemplo e o nome de cada intenção. */
+const TREINO: Record<string, string[]> = Object.fromEntries(Object.entries(BASE).map(([k, xs]) => { const i = INTENTS.find(x => x.id === k); return [k, i ? [...xs, i.exemplo, i.label] : xs] }))
+export function brainAccuracy(taught: Taught[] = []) {
+  const samples = [...Object.entries(TREINO).flatMap(([label, xs]) => xs.map(text => ({ text, label }))), ...taught.map(t => ({ text: t.frase, label: t.intent, weight: 2 }))]
+  return Math.round(accuracy(samples) * 100)
 }
 export const brainSize = (taught: Taught[] = []) => Object.values(TREINO).reduce((n, xs) => n + xs.length, 0) + taught.length
 let cache: { key: string; m: Model } | null = null
@@ -221,12 +276,12 @@ let cache: { key: string; m: Model } | null = null
 export function brain(taught: Taught[] = []) {
   const key = taught.map(t => t.frase + t.intent).join('|')
   if (cache?.key === key) return cache.m
-  const samples = [...Object.entries(TREINO).flatMap(([label, xs]) => xs.map(text => ({ text, label }))), ...taught.map(t => ({ text: t.frase, label: t.intent }))]
+  const samples = [...Object.entries(TREINO).flatMap(([label, xs]) => xs.map(text => ({ text, label }))), ...taught.map(t => ({ text: t.frase, label: t.intent, weight: 2 }))]
   cache = { key, m: train(samples) }; return cache.m
 }
 
 /** Escolhe a intenção: primeiro o que você ensinou, depois as regras e, se elas não bastarem, o modelo de ML. */
-export function detect(text: string, taught: Taught[] = []): { intent?: Intent; score: number; ml?: boolean } {
+export function detect(text: string, taught: Taught[] = []): { intent?: Intent; score: number; ml?: boolean; top?: { label: string; p: number }[] } {
   const n = norm(text)
   let best: Taught | undefined, bs = 0
   for (const t of taught) { const s = t.frase === n ? 1 : similar(t.frase, n); if (s > bs) { bs = s; best = t } }
@@ -237,21 +292,26 @@ export function detect(text: string, taught: Taught[] = []): { intent?: Intent; 
     const s = hits * (i.peso ?? 1)
     if (s > ws) { ws = s; win = i }
   }
+  const p = predict(brain(taught), text)
   if (!win) {
-    const p = predict(brain(taught), text)
-    if (p.label && p.conf >= 0.5 && p.known >= 0.5) return { intent: INTENTS.find(i => i.id === p.label), score: p.conf, ml: true }
+    if (p.label && p.conf >= 0.45 && p.known >= 0.4) return { intent: INTENTS.find(i => i.id === p.label), score: p.conf, ml: true, top: p.top }
+  } else if (ws <= 1 && p.label && p.label !== win.id && p.conf >= 0.8 && p.known >= 0.7) {
+    // regra fraca (1 pista) contra um modelo muito confiante: o modelo desempata
+    return { intent: INTENTS.find(i => i.id === p.label), score: p.conf, ml: true, top: p.top }
   }
-  return { intent: win, score: ws }
+  return { intent: win, score: ws, top: p.top }
 }
 
 /** Responde a uma frase. */
 export function kai(d: Data, text: string, taught: Taught[] = [], now = new Date()): KaiReply {
-  const { intent } = detect(text, taught)
+  const { intent, ml, score, top } = detect(text, taught)
   if (!intent) {
-    const ranked = INTENTS.filter(i => !['oi', 'valeu'].includes(i.id)).map(i => ({ i, s: similar(i.exemplo + ' ' + i.label, text) })).sort((a, b) => b.s - a.s)
+    // sugestões: primeiro o palpite do modelo, depois a semelhança com os exemplos
+    const fromMl = (top ?? []).filter(t => t.p > .08).map(t => t.label)
+    const ranked = INTENTS.filter(i => !['oi', 'valeu'].includes(i.id)).map(i => ({ i, s: similar(i.exemplo + ' ' + i.label, text) + (fromMl.includes(i.id) ? 1 - fromMl.indexOf(i.id) * .2 : 0) })).sort((a, b) => b.s - a.s)
     return { acoes: [], naoEntendi: true, texto: 'Hmm, ainda não sei fazer isso 😅 Você quis dizer algum destes? Se escolher, eu aprendo essa frase.', sugestoes: ranked.slice(0, 6).map(r => ({ id: r.i.id, label: r.i.label })) }
   }
-  return { ...intent.run({ d, text, n: norm(text), now }), intent: intent.id }
+  return { ...intent.run({ d, text, n: norm(text), now }), intent: intent.id, ml, confianca: ml ? score : 1 }
 }
 
 /** Roda uma intenção escolhida (quando você ensina a Kai). */

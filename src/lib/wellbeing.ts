@@ -30,7 +30,7 @@ export function moodInsight(d: Data) {
 
 /* ---------- conquistas → roupinhas da Kai ---------- */
 export interface Achievement { id: string; title: string; desc: string; outfit: string; icon: string; got: boolean; progress: string }
-export const OUTFITS: Record<string, string> = { nenhuma: 'Sem roupinha', fone: 'Fone de ouvido 🎧', oculos: 'Óculos escuros 😎', festa: 'Chapéu de festa 🥳', gravata: 'Gravatinha 👔', coroa: 'Coroa de rainha 👑', astronauta: 'Capacete de astronauta 🚀', flor: 'Florzinha 🌼' }
+export const OUTFITS: Record<string, string> = { nenhuma: 'Sem roupinha', fone: 'Fone de ouvido 🎧', oculos: 'Óculos escuros 😎', festa: 'Chapéu de festa 🥳', gravata: 'Gravatinha 👔', coroa: 'Coroa de rainha 👑', astronauta: 'Capacete de astronauta 🚀', flor: 'Florzinha 🌼', natal: 'Gorro de Natal 🎄', anonovo: 'Cartola de Ano-Novo 🥂', halloween: 'Chapéu de bruxa 🎃', carnaval: 'Máscara de Carnaval 🎭', junina: 'Chapéu de palha 🌽' }
 
 export function achievements(d: Data): Achievement[] {
   const doneN = d.tasks.filter(t => t.status === 'done').length

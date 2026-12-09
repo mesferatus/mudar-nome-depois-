@@ -35,7 +35,7 @@ export type PropType = 'text' | 'number' | 'select' | 'date' | 'checkbox'
 export interface Prop { id: string; name: string; type: PropType; options?: { name: string; color: string }[] }
 export type DbView = 'table' | 'board' | 'gallery' | 'list' | 'calendar' | 'timeline'
 export interface DbSchema { props: Prop[]; view: DbView; sort?: { prop: string; dir: 1 | -1 } }
-export interface Settings { theme: string; userName: string; weekStart: 0 | 1; autoExcel: boolean; autoCloud: boolean; onboarded?: boolean; reminders?: boolean; outlookAuto?: boolean; icsUrl?: string; lastOutlookSync?: string; kai?: { frase: string; intent: string }[]; kaiXp?: number; sounds?: boolean; kaiDismissed?: string[]; kaiOutfit?: string; diasDeUso?: string[]; ultimoRelatorioMes?: string }
+export interface Settings { theme: string; userName: string; weekStart: 0 | 1; autoExcel: boolean; autoCloud: boolean; onboarded?: boolean; reminders?: boolean; outlookAuto?: boolean; icsUrl?: string; lastOutlookSync?: string; kai?: { frase: string; intent: string }[]; kaiXp?: number; sounds?: boolean; kaiDismissed?: string[]; kaiOutfit?: string; diasDeUso?: string[]; ultimoRelatorioMes?: string; ultimaRevisao?: string; tourKai?: boolean }
 
 export interface Data {
   version: 1
@@ -49,7 +49,15 @@ export interface Data {
   diario?: { date: string; mood: 1 | 2 | 3 | 4 | 5; text?: string }[]
   /** hábitos com sequência (datas em que foi feito) */
   habitos?: { id: string; name: string; icon: string; days: string[]; archived?: boolean }[]
+  /** gastos do dia a dia ('gastei 35 no mercado') */
+  gastos?: Gasto[]
+  /** metas grandes, ligadas a um projeto ou contadas à mão */
+  metas?: Meta[]
+  /** itens apagados (para a sincronização não "ressuscitar" o que você apagou) */
+  apagados?: { id: string; at: string }[]
 }
+export interface Gasto { id: string; valor: number; desc: string; cat: string; date: string }
+export interface Meta { id: string; title: string; icon: string; due?: string; projectId?: string; alvo?: number; feito?: number; createdAt: string; done?: boolean }
 
 export const STATUS_LABEL: Record<Status, string> = { todo: 'A fazer', doing: 'Em andamento', review: 'Revisão', done: 'Concluído' }
 export const PRIORITY_LABEL: Record<Priority, string> = { baixa: 'Baixa', media: 'Média', alta: 'Alta' }

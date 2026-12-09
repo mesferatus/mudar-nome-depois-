@@ -2,7 +2,7 @@
  * Sons fofinhos do Kairotec, sintetizados na hora (Web Audio) — nenhum arquivo, nada pesado.
  * Liga/desliga em Ajustes → Você. Volume baixinho de propósito.
  */
-type Name = 'pop' | 'tap' | 'chime' | 'fanfare' | 'boing' | 'whoosh' | 'tick' | 'ding' | 'send'
+type Name = 'pop' | 'tap' | 'chime' | 'fanfare' | 'boing' | 'whoosh' | 'tick' | 'ding' | 'send' | 'coin'
 let on = true
 let ctx: AudioContext | null = null
 export const setSoundOn = (v: boolean) => { on = v }
@@ -33,6 +33,7 @@ export function play(n: Name) {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches && n !== 'tap') { /* respeita quem prefere menos estímulo */ }
     switch (n) {
       case 'pop': tone(660, 0, .09, 'sine', .09, 990); tone(1320, .06, .12, 'triangle', .05); break
+      case 'coin': tone(988, 0, .08, 'square', .03); tone(1319, .07, .25, 'square', .03); break
       case 'tap': tone(880, 0, .05, 'sine', .035); break
       case 'send': tone(520, 0, .08, 'sine', .06, 780); break
       case 'chime': [784, 988, 1175, 1568].forEach((f, i) => tone(f, i * .09, .35, 'triangle', .06)); break
