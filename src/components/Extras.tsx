@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import { useStore, uid } from '../lib/store'
 import { correl, kpiRows, kpiStatus, moodVsDone, parseCsv } from '../lib/extras'
-import { kpiAlert } from '../lib/more'
+import { kpiAlert, kpiAnomaly } from '../lib/more'
 import { play } from '../lib/sound'
 import type { Kpi } from '../lib/types'
 import { Card, Empty } from './ui'
@@ -35,7 +35,7 @@ export function KpiPanel() {
   const lancar = (k: Kpi) => { const v = Number((val[k.id] ?? '').replace(',', '.')); if (val[k.id] === undefined || val[k.id] === '' || isNaN(v)) return
     save(kpis.map(x => x.id === k.id ? { ...x, pontos: [...x.pontos.filter(p => p.date !== hoje), { date: hoje, v }].sort((a, b) => a.date.localeCompare(b.date)).slice(-120) } : x))
     setVal(s => ({ ...s, [k.id]: '' }))
-    const al = kpiAlert(k, v); toast(al ?? `📊 ${k.nome}: ${v}${k.unidade ?? ''} lançado`)
+    const an = kpiAnomaly(k.pontos, v), al = kpiAlert(k, v) ?? (an ? `📉 ${k.nome}: ${v}${k.unidade ?? ''} está ${an}` : null); toast(al ?? `📊 ${k.nome}: ${v}${k.unidade ?? ''} lançado`)
     if (al) { play('boing'); try { if ('Notification' in window && Notification.permission === 'granted') new Notification('Kairotec · indicador', { body: al }) } catch { /* ignore */ } } }
   const importar = async (f: File) => {
     let rows: string[][]

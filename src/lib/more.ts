@@ -95,3 +95,20 @@ export function kpiAlert(k: { nome: string; meta?: number; maiorMelhor?: boolean
 
 /* ---------- comparação de períodos ---------- */
 export const pctDelta = (a: number | null, b: number | null) => a === null || b === null || b === 0 ? null : Math.round(((a - b) / Math.abs(b)) * 100)
+
+/* ---------- quanto você costuma errar a estimativa (real ÷ estimado) ---------- */
+export function estimateBias(d: Data): number | null {
+  const xs = d.tasks.filter(t => t.status === 'done' && t.estimate && t.timeLog?.length).map(t => {
+    const h = (t.timeLog ?? []).reduce((a, l) => a + (Date.parse(l.end) - Date.parse(l.start)) / 36e5, 0); return h / t.estimate! }).filter(r => r > .1 && r < 10)
+  if (xs.length < 3) return null
+  const s = [...xs].sort((a, b) => a - b); return Math.round(s[Math.floor(s.length / 2)] * 10) / 10
+}
+
+/* ---------- valor fora do normal num indicador (mesmo sem meta) ---------- */
+export function kpiAnomaly(pontos: { v: number }[], v: number): string | null {
+  const xs = pontos.map(p => p.v); if (xs.length < 6) return null
+  const m = xs.reduce((a, b) => a + b, 0) / xs.length, sd = Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length)
+  if (!sd) return null
+  const z = (v - m) / sd
+  return Math.abs(z) >= 2.5 ? `${z > 0 ? 'bem acima' : 'bem abaixo'} do normal (média ${Math.round(m * 10) / 10})` : null
+}
