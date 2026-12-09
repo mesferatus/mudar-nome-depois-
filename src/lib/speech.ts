@@ -22,7 +22,7 @@ export const ELEVEN_VOICES = [
 
 /** Tira emojis, marcadores e símbolos para a fala ficar natural. */
 export const speakable = (s: string) => s
-  .replace(/\p{Extended_Pictographic}/gu, '').replace(/[\u200d\ufe0f]/g, '')
+  .replace(/\p{Extended_Pictographic}/gu, '').replace(/\u200d/g, '').replace(/\ufe0f/g, '')
   .replace(/^[•\-*]\s*/gm, '').replace(/[“”"#*_>`]/g, '').replace(/\n+/g, '. ').replace(/\s+/g, ' ').replace(/\s+\./g, '.').replace(/(\.\s*){2,}/g, '. ').trim()
 
 let audio: HTMLAudioElement | null = null
