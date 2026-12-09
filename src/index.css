@@ -1549,3 +1549,27 @@ html[data-season=carnaval] body::before { background: linear-gradient(90deg, #c3
 .wd-it { touch-action: pan-y; -webkit-user-select: none; user-select: none; }
 .wd-ghost { position: fixed; z-index: 300; transform: translate(-50%, -120%); pointer-events: none; padding: 8px 12px; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font-weight: 600; font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,.3); max-width: 70vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bn-draw-cap{width:100%;margin-top:6px;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:transparent;color:inherit;font:inherit;font-size:13px}
+
+/* ===================== celular: ajustes de UX ===================== */
+@media (max-width: 899px) {
+  /* avisos: um só, menor, acima da barra de baixo; toque ou arraste para fechar */
+  .toasts { bottom: calc(92px + env(safe-area-inset-bottom, 0px)); padding: 0 12px; }
+  .toast { font-size: 13px; padding: 10px 14px; max-width: 100%; border-radius: 14px; touch-action: pan-y; cursor: grab; }
+  /* cabeçalhos: sem textos de ajuda, filtros numa linha só */
+  .head > div:first-child > p { display: none; }
+  .head { flex-wrap: wrap; gap: 8px; }
+  .head > .input, .head > select.input { flex: 1 1 40%; width: auto !important; min-width: 0; }
+  .head .seg { flex: 1 1 100%; }
+  /* quadro de entregas: colunas lado a lado, deslizando com o dedo */
+  .board { display: flex !important; overflow-x: auto; scroll-snap-type: x mandatory; gap: 10px; height: auto !important; padding-bottom: 6px; margin: 0 -16px; padding-left: 16px; padding-right: 16px; scrollbar-width: none; }
+  .board::-webkit-scrollbar { display: none; }
+  .board .col { flex: 0 0 84%; scroll-snap-align: center; max-height: calc(100dvh - 300px); }
+  /* estados vazios mais compactos */
+  .empty { padding: 14px 8px !important; gap: 6px !important; font-size: 13px; }
+  .empty-kai svg { width: 40px; height: 40px; }
+  /* botões e toques confortáveis (mín. 44px) */
+  .btn.icon, button.icon { min-width: 40px; min-height: 40px; }
+  .list-row { min-height: 44px; }
+  /* campos sem zoom automático no iPhone */
+  input, select, textarea { font-size: 16px; }
+}
