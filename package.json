@@ -16,6 +16,7 @@
     "dist:win": "vite build && electron-builder --win --publish never"
   },
   "dependencies": {
+    "@aparajita/capacitor-biometric-auth": "^8.0.2",
     "@blocknote/core": "^0.57.0",
     "@blocknote/mantine": "^0.57.0",
     "@blocknote/react": "^0.57.0",
@@ -28,6 +29,7 @@
     "@capacitor/preferences": "^6.0.4",
     "@mantine/core": "^8.3.18",
     "@mantine/hooks": "^8.3.18",
+    "@mlc-ai/web-llm": "^0.2.79",
     "electron-updater": "^6.8.11",
     "exceljs": "^4.4.0",
     "framer-motion": "^14.14.0",

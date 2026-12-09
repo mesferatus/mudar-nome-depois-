@@ -27,7 +27,7 @@ function lanes(evs: CalEvent[]) {
 const HOURS = Array.from({ length: 24 }, (_, i) => i), PX = 48
 
 export default function Agenda({ switcher }: { switcher?: ReactNode }) {
-  const { data, upsertEvent } = useStore(); const { editEvent, editTask, quick } = useEditors()
+  const { data, upsertEvent, upsertTask } = useStore(); const { editEvent, editTask, quick } = useEditors()
   const [anchor, setAnchor] = useState(new Date())
   const [now, setNow] = useState(new Date())
   const scroller = useRef<HTMLDivElement>(null)
@@ -52,16 +52,37 @@ export default function Agenda({ switcher }: { switcher?: ReactNode }) {
   }
 
   const mobile = useIsMobile()
+  // celular: segure um item e arraste para outro dia
+  const [drag, setDrag] = useState<{ kind: 'e' | 't'; id: string; title: string; x: number; y: number; over?: string }>()
+  const moved = useRef(0)
+  const press = (kind: 'e' | 't', id: string, title: string, open: () => void) => ({
+    onPointerDown: (p: React.PointerEvent) => {
+      const x0 = p.clientX, y0 = p.clientY; let on = false, over: string | undefined
+      const timer = setTimeout(() => { on = true; navigator.vibrate?.(20); setDrag({ kind, id, title, x: x0, y: y0 }) }, 380)
+      const dayAt = (x: number, y: number) => (document.elementFromPoint(x, y)?.closest('[data-day]') as HTMLElement | null)?.dataset.day
+      const mv = (e: PointerEvent) => { if (!on) { if (Math.abs(e.clientX - x0) + Math.abs(e.clientY - y0) > 10) clearTimeout(timer); return }
+        e.preventDefault(); over = dayAt(e.clientX, e.clientY); setDrag(d => d && { ...d, x: e.clientX, y: e.clientY, over }) }
+      const up = () => { clearTimeout(timer); window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up)
+        if (!on) return; moved.current = Date.now(); setDrag(undefined)
+        if (!over) return
+        if (kind === 'e') upsertEvent({ id, date: over }); else { const tk = data.tasks.find(x => x.id === id); if (tk) upsertTask({ id, due: over, adiamentos: tk.due && over > tk.due ? (tk.adiamentos ?? 0) + 1 : tk.adiamentos }) }
+        navigator.vibrate?.(10) }
+      window.addEventListener('pointermove', mv, { passive: false }); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up)
+    },
+    onClick: () => { if (Date.now() - moved.current > 400) open() },
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+  })
   if (mobile) return <Page>
+    {drag && <div className="wd-ghost" style={{ left: drag.x, top: drag.y }}>{drag.title}</div>}
     <div className="head"><div><h1>{MONTHS[ws.getMonth()]} <span className="muted" style={{ fontWeight: 500 }}>{ws.getFullYear()}</span></h1></div>
       {switcher}<div className="row" style={{ gap: 6, marginLeft: 'auto' }}><Btn variant="icon" onClick={() => setAnchor(addDays(anchor, -7))} aria-label="Semana anterior"><Icon n="left" /></Btn><Btn variant="icon" onClick={() => setAnchor(addDays(anchor, 7))} aria-label="Próxima semana"><Icon n="right" /></Btn></div></div>
     <div className="wlist">{days.map((d, i) => {
       const ds = iso(d), evs = eventsOn(data.events, ds).sort((a, b) => a.start.localeCompare(b.start)), tks = data.tasks.filter(x => x.due === ds && x.status !== 'done')
-      return <motion.div key={ds} className={`wday ${ds === t ? 'today' : ''}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * .03 }}>
+      return <motion.div key={ds} data-day={ds} className={`wday ${ds === t ? 'today' : ''} ${drag?.over === ds ? 'drop' : ''}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * .03 }}>
         <div className="wd-h"><b>{d.getDate()}</b><span>{WD[d.getDay()]}</span><button className="btn ghost sm icon" onClick={() => quick({ kind: 'event', date: ds })} aria-label="Adicionar"><Icon n="plus" s={15} /></button></div>
         {evs.length + tks.length === 0 ? <div className="wd-empty">Livre</div> : <div className="wd-items">
-          {evs.map(e => <div key={e.id} className="wd-it" onClick={() => editEvent(e)} style={{ borderColor: proj(e.projectId)?.color ?? 'var(--accent)' }}><span className="mono">{e.start}</span>{e.title}</div>)}
-          {tks.map(x => <div key={x.id} className="wd-it task" onClick={() => editTask(x)} style={{ borderColor: proj(x.projectId)?.color ?? 'var(--muted)' }}><span className="mono">◆</span>{x.title}</div>)}
+          {evs.map(e => <div key={e.id} className="wd-it" {...(e.repeat ? { onClick: () => editEvent(e) } : press('e', e.id, e.title, () => editEvent(e)))} style={{ borderColor: proj(e.projectId)?.color ?? 'var(--accent)' }}><span className="mono">{e.start}</span>{e.title}</div>)}
+          {tks.map(x => <div key={x.id} className="wd-it task" {...press('t', x.id, x.title, () => editTask(x))} style={{ borderColor: proj(x.projectId)?.color ?? 'var(--muted)' }}><span className="mono">◆</span>{x.title}</div>)}
         </div>}
       </motion.div>
     })}</div>

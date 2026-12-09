@@ -2,7 +2,7 @@ import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, us
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import { StoreProvider, useStore } from './lib/store'
 import { EditorsProvider, useEditors } from './components/editors'
-import { Icon, Modal, spring } from './components/ui'
+import { Icon, Modal, spring, useIsMobile } from './components/ui'
 import { Logo } from './components/Logo'
 import { KaiBuddy, kaiDo } from './components/Kai'
 import { ImportSheet } from './components/ImportSheet'
@@ -16,7 +16,7 @@ import { updateShared } from './lib/sharelist'
 import { msConnected, msPullExcel, msSyncCalendar, msUploadExcel } from './lib/msgraph'
 import { PullRefresh } from './components/PullRefresh'
 import { Tour } from './components/Tour'
-import { APK_URL, apkUpdateAvailable, onBackButton, takeShared } from './lib/native'
+import { APK_URL, apkUpdateAvailable, onBackButton, takeShared, takeShortcut } from './lib/native'
 import { play, setSoundOn } from './lib/sound'
 import { morningBrief } from './lib/extras'
 import { speak } from './lib/speech'
@@ -27,7 +27,7 @@ import { applyPairCode, pullSync } from './lib/cloudsync'
 import { syncOutlook, syncIcsUrl } from './lib/integrations'
 import { Onboarding } from './components/Onboarding'
 import { FocusTimer } from './components/FocusTimer'
-import { useReminders, useKaiReminders } from './lib/reminders'
+import { useReminders, useKaiReminders, notify, listenNotifActions } from './lib/reminders'
 import Dashboard from './views/Dashboard'
 import Calendar from './views/Calendar'
 import Board from './views/Board'
@@ -113,7 +113,8 @@ function Shell() {
   // texto compartilhado de outro app vai direto para a Kai
   useEffect(() => {
     const go = () => takeShared().then(t => { if (!t) return; try { localStorage.setItem('kairotec:kai-draft', t.slice(0, 600)) } catch { /* ignore */ } setView(v => v === 'assistente' ? 'inicio' : v); setTimeout(() => setView('assistente'), 30); toast('📥 Recebi o texto — confira e envie para a Kai') })
-    go(); const v = () => { if (!document.hidden) go() }
+    const atalho = () => takeShortcut().then(a => { if (!a) return; if (a === 'nova') quick(); else setView(a === 'agenda' ? 'calendario' : 'assistente') })
+    go(); atalho(); const v = () => { if (!document.hidden) { go(); atalho() } }
     document.addEventListener('visibilitychange', v); return () => document.removeEventListener('visibilitychange', v)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   // resumo da manhã: uma vez por dia, mostra (e fala, se a voz estiver ligada)
@@ -151,6 +152,8 @@ function Shell() {
     const desk = window.kairotecDesktop; if (!desk) return
     document.documentElement.classList.add('desk')
     desk.onQuick(() => quick())
+    desk.onGo?.(v => setView(v))
+    desk.onMini?.(m => document.documentElement.classList.toggle('mini', m))
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   useEffect(() => {
@@ -227,7 +230,7 @@ function Shell() {
   useEffect(() => {
     if (prevGot.current !== null && gotIds.length > prevGot.current.length) {
       const novo = achievements(live.current).filter(a => a.got && !prevGot.current!.split(',').includes(a.id))[0]
-      if (novo) { play('fanfare'); setParty(p => p + 1); kaiDo('loop'); toast(`🏆 Conquista: ${novo.title}! A Kai ganhou ${OUTFITS[novo.outfit]} — vista ela na tela da Kai`) }
+      if (novo) { play('fanfare'); setPartyIcon(novo.icon); setParty(p => p + 1); kaiDo('loop'); toast(`🏆 Conquista: ${novo.title}! A Kai ganhou ${OUTFITS[novo.outfit]} — vista ela na tela da Kai`) }
     }
     prevGot.current = gotIds
   }, [gotIds]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -236,16 +239,31 @@ function Shell() {
     const d = live.current
     replaceAll({ ...d, lembretes: (d.lembretes ?? []).map(x => x.id === l.id ? { ...x, done: true } : x) })
     play('ding'); navigator.vibrate?.([40, 80, 40]); toast(`🔔 Kai: ${l.texto}`)
-    try { if ('Notification' in window && Notification.permission === 'granted') new Notification('🔔 Kai lembrando', { body: l.texto, icon: '/icon-192.png', tag: l.id }) } catch { /* ignore */ }
+    notify('🔔 Kai lembrando', l.texto, l.id, { lembrete: l.id })
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useKaiReminders(data, fireReminder)
+  // botões das notificações: ✅ Feito / ⏰ Adiar 1h
+  useEffect(() => {
+    listenNotifActions()
+    const h = (e: Event) => { const { action, data: x } = (e as CustomEvent<{ action: string; data: Record<string, string> }>).detail, d = live.current
+      if (x.lembrete) {
+        const l = (d.lembretes ?? []).find(y => y.id === x.lembrete); if (!l) return
+        if (action === 'adiar') { replaceAll({ ...d, lembretes: (d.lembretes ?? []).map(y => y.id === l.id ? { ...y, done: false, at: new Date(Date.now() + 36e5).toISOString() } : y) }); toast('⏰ Adiado 1 hora') }
+        else if (action === 'feito') { replaceAll({ ...d, lembretes: (d.lembretes ?? []).map(y => y.id === l.id ? { ...y, done: true } : y) }); toast('✅ Feito') }
+      } else if (x.task) {
+        if (action === 'feito') { replaceAll({ ...d, tasks: d.tasks.map(t => t.id === x.task ? { ...t, status: 'done', doneAt: new Date().toISOString() } : t) }); toast('✅ Tarefa concluída') }
+        else if (action === 'adiar') { const am = new Date(Date.now() + 864e5).toISOString().slice(0, 10); replaceAll({ ...d, tasks: d.tasks.map(t => t.id === x.task ? { ...t, due: am, adiamentos: (t.adiamentos ?? 0) + 1 } : t) }); toast('⏰ Passou para amanhã') }
+      }
+    }
+    window.addEventListener('kairotec:notif', h); return () => window.removeEventListener('kairotec:notif', h)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { updateWidget(data) }, [data])
   // a Kai comemora cada tarefa concluída 🎉
   const doneCount = data.tasks.filter(t => t.status === 'done').length
   const prevDone = useRef(doneCount)
   useEffect(() => { if (doneCount > prevDone.current) kaiDo('cheer'); prevDone.current = doneCount }, [doneCount])
   // roupinha da estação (Natal, Ano-Novo, Halloween…) quando você não escolheu outra
-  useEffect(() => { const o = data.settings.kaiOutfit; document.documentElement.dataset.kaiOutfit = !o ? season() ?? '' : o }, [data.settings.kaiOutfit])
+  useEffect(() => { const o = data.settings.kaiOutfit; document.documentElement.dataset.kaiOutfit = !o ? season() ?? '' : o; document.documentElement.dataset.season = season() ?? '' }, [data.settings.kaiOutfit])
   // relatório mensal automático: primeiro acesso do mês → página do mês anterior
   useEffect(() => {
     const t = setTimeout(() => {
@@ -304,6 +322,9 @@ function Shell() {
   useEffect(() => { const t = setTimeout(() => { makeBackup(live.current).then(b => { if (b) toast('💾 Backup da semana guardado') }).catch(() => {}) }, 10000); return () => clearTimeout(t) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   // festa: concluiu tudo o que vencia hoje → confete
   const [party, setParty] = useState(0)
+  const [hidT, setHidT] = useState<string[]>([])
+  const isMob = useIsMobile()
+  const [partyIcon, setPartyIcon] = useState<string>()
   const todayKey = new Date().toISOString().slice(0, 10)
   const dueToday = data.tasks.filter(x => x.due === todayKey), allDone = dueToday.length > 0 && dueToday.every(x => x.status === 'done')
   const wasDone = useRef(allDone)
@@ -364,7 +385,7 @@ function Shell() {
     {view !== 'assistente' && <div className="kai-float"><KaiBuddy size={50} mood={kaiMood.mood} level={data.settings.kaiXp ?? 0} onTap={() => setView('assistente')} /><span className="kai-tip"><span><b>Kai</b> · {kaiMood.tip}</span><small title={sync.cloudError ?? sync.error ?? ''}><i className="dot" style={{ background: sync.status === 'error' || sync.cloudSync === 'erro' ? 'var(--bad)' : sync.cloudSync === 'ok' || sync.cloudName || sync.excelName ? 'var(--ok)' : 'var(--faint)' }} />{sync.cloudSync === 'erro' ? `Falhou: ${sync.cloudError}` : sync.status === 'error' ? `Erro: ${sync.error ?? 'ao salvar'}` : sync.cloudSync === 'ok' ? `Sincronizado às ${sync.lastCloud}` : sync.cloudName || sync.excelName ? (sync.lastSaved ? `Salvo ${sync.lastSaved}` : 'Conectado') : window.kairotecDesktop ? 'Só neste computador' : 'Só neste navegador'}</small></span></div>}
     <ImportSheet />
     <Meeting />
-    <AnimatePresence>{party > 0 && <Confetti key={party} done={() => setParty(0)} />}</AnimatePresence>
+    <AnimatePresence>{party > 0 && <Confetti key={party} icon={partyIcon} done={() => { setParty(0); setPartyIcon(undefined) }} />}</AnimatePresence>
     <AnimatePresence>{more && <motion.div className="sheet-bg" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMore(false)}>
       <motion.div className="sheet" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 380, damping: 34 }}
         drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: .5 }} onDragEnd={(_, i) => i.offset.y > 80 && setMore(false)} onClick={e => e.stopPropagation()}>
@@ -406,7 +427,8 @@ function Shell() {
     <FocusTimer />
     <Palette open={pal} close={() => setPal(false)} go={setView} />
     <AnimatePresence>{!data.settings.onboarded && <Onboarding key="ob" />}</AnimatePresence>
-    <div className="toasts"><AnimatePresence>{toasts.map(t => <motion.div key={t.id} className="toast" layout initial={{ opacity: 0, y: 20, scale: .9 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 10, scale: .95 }} transition={spring}>{t.msg}{t.action && <button className="toast-act" onClick={() => t.action!.run()}>{t.action.label}</button>}</motion.div>)}</AnimatePresence></div>
+    <div className="toasts"><AnimatePresence>{toasts.filter(t => !hidT.includes(t.id)).slice(isMob ? -1 : -3).map(t => <motion.div key={t.id} className="toast" layout initial={{ opacity: 0, y: 20, scale: .9 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, x: 0, scale: .95 }} transition={spring}
+      drag="x" dragSnapToOrigin onDragEnd={(_, i) => { if (Math.abs(i.offset.x) > 70) setHidT(h => [...h.slice(-20), t.id]) }} onClick={e => { if (!(e.target as HTMLElement).closest('.toast-act')) setHidT(h => [...h.slice(-20), t.id]) }}>{t.msg}{t.action && <button className="toast-act" onClick={() => t.action!.run()}>{t.action.label}</button>}</motion.div>)}</AnimatePresence></div>
   </div>
 }
 
@@ -425,9 +447,12 @@ const MORE = [
 ] as const
 
 const CONF = Array.from({ length: 46 }, (_, i) => ({ x: Math.random() * 100, d: Math.random() * .5, r: Math.random() * 540 - 270, s: 6 + Math.random() * 7, c: ['var(--accent)', 'var(--ok)', 'var(--warn)', 'var(--info)', 'var(--c2)', 'var(--kai-cheek)'][i % 6], round: i % 3 === 0 }))
-function Confetti({ done }: { done: () => void }) {
+function Confetti({ done, icon }: { done: () => void; icon?: string }) {
   useEffect(() => { const t = setTimeout(done, 2600); return () => clearTimeout(t) }, [done])
+  // cada conquista comemora do seu jeito: chuva do ícone dela + confete
   return <motion.div className="confetti" aria-hidden initial={{ opacity: 1 }} exit={{ opacity: 0 }}>
+    {icon && CONF.slice(0, 18).map((c, i) => <motion.b key={'e' + i} style={{ position: 'absolute', left: `${(c.x + 7) % 100}%`, fontSize: 18 + c.s * 1.6 }}
+      initial={{ y: -40, rotate: 0, scale: .6 }} animate={{ y: '105vh', rotate: c.r / 3, scale: [.6, 1.2, 1] }} transition={{ duration: 2.4 + c.d, delay: c.d + .1, ease: 'easeIn' }}>{icon}</motion.b>)}
     {CONF.map((c, i) => <motion.i key={i} style={{ left: `${c.x}%`, width: c.s, height: c.round ? c.s : c.s * .45, background: c.c, borderRadius: c.round ? '50%' : 2 }}
       initial={{ y: -30, rotate: 0, opacity: 1 }} animate={{ y: '105vh', rotate: c.r, x: [0, 20, -14, 8], opacity: [1, 1, .8, 0] }} transition={{ duration: 2.2 + c.d, delay: c.d, ease: 'easeIn' }} />)}
   </motion.div>

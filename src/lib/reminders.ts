@@ -4,6 +4,27 @@ import { useEffect } from 'react'
 import type { Data } from './types'
 import { iso, toMin } from './date'
 
+/** Notificação com botões de ação (Feito / Adiar 1h) quando o navegador permite; senão, simples. */
+export async function notify(title: string, body: string, tag: string, data?: Record<string, string>) {
+  try {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return
+    const reg = await navigator.serviceWorker?.getRegistration()
+    if (reg) { await reg.showNotification(title, { body, tag, icon: '/icon-192.png', data, actions: data ? [{ action: 'feito', title: '✅ Feito' }, { action: 'adiar', title: '⏰ Adiar 1h' }] : [] } as NotificationOptions); return }
+    new Notification(title, { body, tag, icon: '/icon-192.png' })
+  } catch { /* ignore */ }
+}
+/** Ação tocada numa notificação (navegador ou app Android) → evento "kairotec:notif" na janela. */
+export function listenNotifActions() {
+  const emit = (action: string, data: Record<string, string>) => window.dispatchEvent(new CustomEvent('kairotec:notif', { detail: { action, data } }))
+  navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.type === 'kairotec:notif') emit(e.data.action, e.data.data ?? {}) })
+  const m = location.hash.match(/notif=([^&]+)/)
+  if (m) { try { const x = JSON.parse(decodeURIComponent(m[1])); setTimeout(() => emit(x.action, x.data ?? {}), 1500) } catch { /* ignore */ } history.replaceState(null, '', location.pathname + location.search) }
+  if (Capacitor.isNativePlatform()) import('@capacitor/local-notifications').then(({ LocalNotifications }) => {
+    LocalNotifications.registerActionTypes({ types: [{ id: 'kai', actions: [{ id: 'feito', title: '✅ Feito' }, { id: 'adiar', title: '⏰ Adiar 1h' }] }] }).catch(() => {})
+    LocalNotifications.addListener('localNotificationActionPerformed', a => emit(a.actionId === 'tap' ? 'abrir' : a.actionId, (a.notification.extra ?? {}) as Record<string, string>))
+  }).catch(() => {})
+}
+
 /** Lembretes do navegador: 10 min antes de eventos e resumo das entregas do dia (uma vez por dia). */
 export function useReminders(data: Data) {
   useEffect(() => {
@@ -14,11 +35,11 @@ export function useReminders(data: Data) {
       for (const e of eventsOn(data.events, today)) {
         const diff = toMin(e.start) - m
         if (e.date === today && diff >= 0 && diff <= 10 && !seen(`kt:rem:${e.id}:${today}`))
-          new Notification(`Em ${diff} min · ${e.title}`, { body: `${e.start}–${e.end}${e.location ? ` · ${e.location}` : ''}`, icon: '/icon-192.png', tag: e.id })
+          notify(`Em ${diff} min · ${e.title}`, `${e.start}–${e.end}${e.location ? ` · ${e.location}` : ''}`, e.id)
       }
       const due = data.tasks.filter(t => t.due === today && t.status !== 'done')
       if (due.length && now.getHours() >= 8 && !seen(`kt:rem:day:${today}`))
-        new Notification(`${due.length} entrega(s) para hoje`, { body: due.slice(0, 4).map(t => `• ${t.title}`).join('\n'), icon: '/icon-192.png', tag: 'day' })
+        if (due.length === 1) notify('1 entrega para hoje', due[0].title, 'day', { task: due[0].id }); else notify(`${due.length} entregas para hoje`, due.slice(0, 4).map(t => `• ${t.title}`).join('\n'), 'day')
     }
     tick(); const i = setInterval(tick, 30000); return () => clearInterval(i)
   }, [data])
@@ -42,7 +63,7 @@ export async function scheduleNative(list: Lembrete[]) {
     const want = future.map(l => nid(l.id)), drop = pending.filter(id => !want.includes(id))
     if (drop.length) await LocalNotifications.cancel({ notifications: drop.map(id => ({ id })) })
     const add = future.filter(l => !pending.includes(nid(l.id)))
-    if (add.length) await LocalNotifications.schedule({ notifications: add.map(l => ({ id: nid(l.id), title: '🔔 Kai lembrando', body: l.texto, schedule: { at: new Date(l.at), allowWhileIdle: true } })) })
+    if (add.length) await LocalNotifications.schedule({ notifications: add.map(l => ({ id: nid(l.id), title: '🔔 Kai lembrando', body: l.texto, actionTypeId: 'kai', extra: { lembrete: l.id }, schedule: { at: new Date(l.at), allowWhileIdle: true } })) })
   } catch { /* sem plugin (navegador) */ }
 }
 

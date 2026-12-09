@@ -45,7 +45,8 @@ const Sticker = createReactBlockSpec(
 )
 
 // Desenho à mão livre (mouse, dedo ou caneta). Guarda como imagem leve (PNG) no próprio bloco.
-function DrawPad({ src, save }: { src: string; save: (url: string) => void }) {
+function DrawPad({ src, text, save, saveText }: { src: string; text: string; save: (url: string) => void; saveText: (t: string) => void }) {
+  const [lendo, setLendo] = useState(false)
   const ref = useRef<HTMLCanvasElement>(null), drawing = useRef(false), last = useRef<[number, number] | null>(null)
   const [cor, setCor] = useState('#e0566f'), [esp, setEsp] = useState(3)
   useEffect(() => { const c = ref.current; if (!c || !src) return; const img = new Image(); img.onload = () => c.getContext('2d')!.drawImage(img, 0, 0); img.src = src }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -59,13 +60,18 @@ function DrawPad({ src, save }: { src: string; save: (url: string) => void }) {
     <div className="bn-draw-t">{['#e0566f', '#2b2b2b', '#3b82f6', '#22a06b', '#f5a524'].map(c => <button key={c} className={cor === c ? 'on' : ''} style={{ background: c }} onClick={() => setCor(c)} aria-label={'Cor ' + c} />)}
       <button className={cor === 'apagar' ? 'on er' : 'er'} onClick={() => setCor('apagar')} title="Borracha">⌫</button>
       <input type="range" min={1} max={10} value={esp} onChange={e => setEsp(Number(e.target.value))} aria-label="Espessura" />
-      <button className="er" title="Limpar tudo" onClick={() => { ref.current!.getContext('2d')!.clearRect(0, 0, 900, 420); save('') }}>🗑</button></div>
+      <button className="er" title="Limpar tudo" onClick={() => { ref.current!.getContext('2d')!.clearRect(0, 0, 900, 420); save('') }}>🗑</button>
+      <button className="er" title="Ler o que está escrito no desenho (para aparecer na busca)" disabled={lendo} onClick={async () => {
+        setLendo(true)
+        try { const c = document.createElement('canvas'); c.width = 900; c.height = 420; const x = c.getContext('2d')!; x.fillStyle = '#fff'; x.fillRect(0, 0, 900, 420); x.drawImage(ref.current!, 0, 0)
+          const { ocrImages } = await import('../lib/pdf'); const t = (await ocrImages([c])).replace(/\s+/g, ' ').trim(); if (t) saveText(t) } finally { setLendo(false) } }}>{lendo ? '…' : '🔎'}</button></div>
+    <input className="bn-draw-cap" placeholder="Legenda / palavras para a busca" defaultValue={text} onBlur={e => e.target.value !== text && saveText(e.target.value)} key={text} />
   </div>
 }
 const Drawing = createReactBlockSpec(
-  { type: 'drawing', propSchema: { src: { default: '' } }, content: 'none' },
-  { render: ({ block, editor }) => editor.isEditable ? <DrawPad src={block.props.src} save={src => editor.updateBlock(block, { props: { src } } as any)} />
-    : block.props.src ? <img className="bn-draw-img" src={block.props.src} alt="Desenho" /> : <span className="muted">Desenho vazio</span> },
+  { type: 'drawing', propSchema: { src: { default: '' }, text: { default: '' } }, content: 'none' },
+  { render: ({ block, editor }) => editor.isEditable ? <DrawPad src={block.props.src} text={block.props.text} save={src => editor.updateBlock(block, { props: { src } } as any)} saveText={text => editor.updateBlock(block, { props: { text } } as any)} />
+    : block.props.src ? <figure style={{ margin: 0 }}><img className="bn-draw-img" src={block.props.src} alt={block.props.text || 'Desenho'} />{block.props.text && <figcaption className="muted" style={{ fontSize: 12 }}>{block.props.text}</figcaption>}</figure> : <span className="muted">Desenho vazio</span> },
 )
 
 // Gravação de áudio na página, com transcrição ao vivo (quando o aparelho tem ditado). Até 3 min, áudio compacto.

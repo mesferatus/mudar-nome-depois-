@@ -10,7 +10,7 @@ import { Connections } from '../components/Connections'
 import { KaiFace } from '../components/Kai'
 import { play, setSoundOn } from '../lib/sound'
 import { parseIcs, icsKey } from '../lib/ics'
-import { connectSync, disconnectSync, mergeData, syncConnected } from '../lib/cloudsync'
+import { connectSync, disconnectSync, mergeData, syncConnected, hasSyncPass, setSyncPass } from '../lib/cloudsync'
 import type { Data } from '../lib/types'
 
 export const LIGHT = ['creme', 'morango', 'nuvem', 'jardim', 'lavanda', 'menta', 'sakura']
@@ -131,6 +131,7 @@ export default function Settings() {
       <motion.div className="sec-group" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 320, damping: 30, delay: 0.06 }}>
         <Sec id="conexoes" {...p} icon="🔗" title="Conexões" sub="Outlook, celular, Notion e app de desktop"><Connections /></Sec>
         <Sec id="sync" {...p} icon="🔄" title="Sincronizar aparelhos" sub={syncConnected() ? (sync.cloudSync === 'erro' ? '⚠ erro' : '● ligado') : 'desligado'}>
+          <SyncPass />
           {syncConnected() ? <div className="list-row"><span style={{ fontSize: 18 }}>🔄</span><div style={{ flex: 1 }}><b>Sincronização ligada</b><div className="muted" style={{ fontSize: 12 }}>PC, celular e o app instalado ficam iguais sozinhos (envia ao salvar, busca ao abrir).</div></div>
           <Btn variant="sm ghost" onClick={() => { disconnectSync(); setSync({ cloudSync: undefined }); toast('Sincronização desligada neste aparelho') }}>Desligar</Btn></div> : <>
           <div className="muted" style={{ fontSize: 13, lineHeight: 1.6 }}>Guarda seus dados num <b>Gist secreto</b> da sua conta do GitHub. Faça uma vez em cada aparelho:<br />
@@ -190,7 +191,7 @@ export default function Settings() {
           <Btn variant="sm" onClick={() => setSettings({ onboarded: false })}>Rever</Btn></div>
         <div className="list-row"><span style={{ fontSize: 18 }}>🧭</span><div style={{ flex: 1 }}><b>Tour com a Kai</b><div className="muted" style={{ fontSize: 12 }}>Ela mostra onde fica cada coisa.</div></div>
           <Btn variant="sm" onClick={() => setSettings({ tourKai: false })}>Começar</Btn></div>
-        <div className="list-row"><span style={{ fontSize: 18 }}>⌨️</span><div style={{ flex: 1 }}><b>Atalhos de teclado</b><div className="muted" style={{ fontSize: 12 }}>Aperte ? em qualquer tela.</div></div>
+        <div className="list-row"><span style={{ fontSize: 18 }}>⌨️</span><div style={{ flex: 1 }}><b>Atalhos de teclado</b><div className="muted" style={{ fontSize: 12 }}>Aperte ? em qualquer tela.{window.kairotecDesktop && " No PC: Ctrl+Alt+K nova tarefa · Ctrl+Alt+J Kai · Ctrl+Alt+M janela flutuante."}</div></div>
           <Btn variant="sm" onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: '?' }))}>Ver</Btn></div>
         </Sec>
         <Sec id="dados" {...p} icon="💾" title="Dados" sub="exportar, backup, começar do zero">
@@ -219,5 +220,17 @@ function Lixeira() {
       return <div key={it.id + x.at} className="row" style={{ justifyContent: 'space-between', padding: '4px 0' }}>
         <span>{x.kind === 'task' ? '✅' : '📅'} {it.title}</span>
         <Btn onClick={() => restoreBin(it.id)}>Restaurar</Btn></div> })}
+  </details>
+}
+
+function SyncPass() {
+  const { toast } = useStore()
+  const [on, setOn] = useState(hasSyncPass())
+  const [v, setV] = useState('')
+  return <details className="adv"><summary>🔐 Criptografar com minha senha {on ? '· ligado' : ''}</summary>
+    <div className="muted" style={{ fontSize: 12, margin: '6px 0' }}>Use a mesma senha em todos os aparelhos. Ela fica só no aparelho — se esquecer, os dados da nuvem não abrem (os do aparelho continuam).</div>
+    <div className="row" style={{ gap: 6 }}><input className="input" type="password" placeholder={on ? 'Nova senha' : 'Senha'} value={v} onChange={e => setV(e.target.value)} />
+      <Btn variant="sm primary" onClick={() => { if (v.length < 6) { toast('Use pelo menos 6 caracteres'); return } setSyncPass(v); setV(''); setOn(true); toast('🔐 Sincronização criptografada') }}>Salvar</Btn>
+      {on && <Btn variant="sm ghost" onClick={() => { setSyncPass(); setOn(false); toast('Criptografia desligada') }}>Tirar</Btn>}</div>
   </details>
 }

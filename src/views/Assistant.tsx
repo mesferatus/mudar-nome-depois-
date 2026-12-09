@@ -1,4 +1,5 @@
 import { styleReply } from '../lib/more'
+import { askLlm, factFrom, hasKey, llmMode, llmModel, LOCAL_MODELS, setLlm, webgpuOk, loadLocal, type LlmMode } from '../lib/llm'
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useStore } from '../lib/store'
@@ -25,6 +26,7 @@ export default function Assistant() {
   const [msgs, setMsgs] = useState<Msg[]>([])
   const [input, setInput] = useState(() => { try { const d = localStorage.getItem('kairotec:kai-draft'); if (d) { localStorage.removeItem('kairotec:kai-draft'); return d } } catch { /* ignore */ } return '' })
   const [typing, setTyping] = useState(false)
+  const [prog, setProg] = useState('')
   const [mood, setMood] = useState<Mood>('happy')
   const [rc, setRc] = useState(false)
   const [checked, setChecked] = useState<Record<string, boolean>>({})
@@ -97,7 +99,25 @@ export default function Assistant() {
     if (!pedido.trim()) return
     setInput('')
     push({ role: 'user', content: pedido }); play('send')
+    // memória de longo prazo: "lembre que…"
+    const fato = factFrom(pedido)
+    if (fato) { setSettings({ kaiFatos: [...(data.settings.kaiFatos ?? []).filter(f => f !== fato), fato].slice(-200) }); return answer({ texto: `Guardado na memória 🧠: “${fato}”. Vou usar isso nas próximas conversas.`, acoes: [] }, pedido) }
     const r = kai(data, pedido, memory)
+    // cérebro grande (modelo de linguagem): quando as regras não entendem, a confiança é baixa ou é conversa/pergunta aberta
+    const big = llmMode() !== 'off' && (r.naoEntendi || (r.ml && (r.confianca ?? 1) < .7) || (['oi', 'ajuda', 'valeu'].includes(r.intent ?? '') && pedido.split(/\s+/).length > 4) || /^(por ?que|como|o que [eé]|explica|escreve|resume|me ajuda|qual a diferen|d[aá] ideias?)/i.test(pedido.trim()))
+    if (big) {
+      setTyping(true); setMood('think')
+      const hist = [...msgs.filter(m => m.content).map(m => ({ role: m.role, content: m.content })), { role: 'user' as const, content: pedido }]
+      askLlm(data, hist, (p, t) => setProg(p < 1 ? `Baixando o cérebro da Kai… ${Math.round(p * 100)}%` : t ? '' : ''))
+        .then(x => { setProg(''); setTyping(false); setMood('happy'); gain(1)
+          push({ role: 'assistant', content: x.texto, acoes: x.acoes, pergunta: pedido, intent: 'llm' })
+          if (voz !== 'off' || convRef.current) speak(x.texto, voz === 'off' ? 'navegador' : voz, data.settings.kaiVozId) })
+        .catch(e => { setProg(''); setTyping(false); toast(`🧠 ${e instanceof Error ? e.message : 'Cérebro grande indisponível'} — respondi do jeito simples`); continuar(r, pedido) })
+      return
+    }
+    continuar(r, pedido)
+  }
+  const continuar = (r: KaiReply, pedido: string) => {
     if (r.naoEntendi) { lastMiss.current = pedido; return answer(r, pedido) }
     // aprendizado sozinha: você reformulou e agora ela entendeu → liga a frase antiga a esta intenção
     if (lastMiss.current && r.intent && !['oi', 'valeu', 'ajuda'].includes(r.intent)) {
@@ -170,7 +190,7 @@ export default function Assistant() {
               </div>}
             </div>
           </motion.div>)}</AnimatePresence>
-          {typing && <div className="ai-msg assistant"><span className="ai-av"><KaiFace size={28} mood="think" level={xp} /></span><div className="ai-bubble ai-typing"><i /><i /><i /></div></div>}
+          {typing && <div className="ai-msg assistant"><span className="ai-av"><KaiFace size={28} mood="think" level={xp} /></span><div className="ai-bubble ai-typing">{prog ? <span style={{ fontSize: 12 }}>{prog}</span> : <><i /><i /><i /></>}</div></div>}
           <div ref={end} />
         </div>
         {conv && <div className="conv-bar"><span className="conv-dot" />{ouvindo ? <span>{ouvindo === '…' ? 'Ouvindo… fale com a Kai' : ouvindo}</span> : <span className="muted">Kai falando…</span>}<button className="btn sm ghost" onClick={pararConversa}>Parar</button></div>}
@@ -200,6 +220,7 @@ export default function Assistant() {
             : <div className="muted" style={{ fontSize: 13 }}>Tudo cabe no seu ritmo atual 🌿 {fc.amostra < 3 ? '(Ela aprende o seu ritmo conforme você conclui tarefas.)' : ''}</div>}
           {!!horarios.length && <div className="muted" style={{ fontSize: 12.5, marginTop: 10 }}>⏰ Seus horários de costume: {horarios.map(h => `${h.palavra} às ${h.hora}`).join(' · ')}. Quando você marcar sem hora, ela usa esses.</div>}
         </Card>
+        <Brain />
         <Card title="💬 Jeito de responder" sub={{ curto: 'curtinho', normal: 'normal', detalhado: 'detalhado' }[data.settings.kaiEstilo ?? 'normal']}>
           <div className="row wrap" style={{ gap: 6 }}>{([['curto', '⚡ Curtinho'], ['normal', 'Normal'], ['detalhado', '📖 Detalhado']] as const).map(([k, l]) =>
             <button key={k} className={`chip ${(data.settings.kaiEstilo ?? 'normal') === k ? 'on' : ''}`} onClick={() => setSettings({ kaiEstilo: k })}>{l}</button>)}</div>
@@ -255,4 +276,34 @@ export default function Assistant() {
       </div>
     </div>
   </Page>
+}
+
+/** Liga o "cérebro grande" da Kai: modelo de linguagem no aparelho ou na nuvem com sua chave. */
+function Brain() {
+  const { toast, data, setSettings } = useStore()
+  const fatos = data.settings.kaiFatos ?? []
+  const [mode, setMode] = useState<LlmMode>(llmMode()), [model, setModel] = useState(llmModel()), [key, setKey] = useState(''), [pct, setPct] = useState<number>()
+  const pick = (m: LlmMode) => { setLlm({ mode: m }); setMode(m) }
+  const baixar = () => { setPct(0); loadLocal(p => setPct(p)).then(() => { setPct(undefined); toast('🧠 Cérebro da Kai pronto — funciona até sem internet') }).catch(e => { setPct(undefined); toast(`Não deu para carregar: ${e instanceof Error ? e.message : e}`) }) }
+  return <Card title="🧠 Cérebro grande" sub={mode === 'off' ? 'desligado' : mode === 'local' ? 'no aparelho' : 'nuvem (Claude)'}>
+    <div className="muted" style={{ fontSize: 12.5, marginBottom: 8 }}>Deixa a Kai conversar como um GPT: entende qualquer frase, responde sobre seus dados, escreve, resume e explica.</div>
+    <div className="row wrap" style={{ gap: 6 }}>{([['off', 'Desligado'], ['local', '📱 No aparelho (grátis)'], ['nuvem', '☁️ Nuvem (sua chave)']] as const).map(([k, l]) =>
+      <button key={k} className={`chip ${mode === k ? 'on' : ''}`} onClick={() => pick(k)}>{l}</button>)}</div>
+    {mode === 'local' && <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
+      {!webgpuOk() && <div className="muted" style={{ fontSize: 12, color: 'var(--warn)' }}>⚠ Este aparelho/navegador não tem WebGPU — use no PC (Chrome/Edge) ou escolha Nuvem.</div>}
+      <select className="input" value={model} onChange={e => { setModel(e.target.value); setLlm({ model: e.target.value }) }}>{LOCAL_MODELS.map(m => <option key={m.id} value={m.id}>{m.nome}</option>)}</select>
+      {pct !== undefined ? <div className="bar"><i style={{ width: `${pct * 100}%`, background: 'var(--accent)' }} /></div>
+        : <Btn variant="sm" onClick={baixar}>⬇ Baixar agora (use Wi-Fi)</Btn>}
+    </div>}
+    {mode === 'nuvem' && <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
+      <input className="input" type="password" autoComplete="off" placeholder={hasKey() ? 'Chave salva ✓ (digite para trocar)' : 'Sua chave da Anthropic (sk-ant-…)'} value={key} onChange={e => setKey(e.target.value)}
+        onBlur={() => { if (key) { setLlm({ key }); setKey(''); toast('Chave salva só neste aparelho 🔒') } }} />
+      <div className="muted" style={{ fontSize: 12 }}>Crie em console.anthropic.com → API Keys. Paga por uso (centavos por conversa).</div>
+    </div>}
+    <details className="adv" style={{ marginTop: 10 }}><summary>📌 O que a Kai lembra sobre você ({fatos.length})</summary>
+      <div className="muted" style={{ fontSize: 12, margin: '4px 0' }}>Diga “lembre que …” no chat para ela guardar.</div>
+      {fatos.map(f => <div key={f} className="row" style={{ justifyContent: 'space-between', gap: 8, padding: '3px 0', fontSize: 13 }}><span>{f}</span>
+        <button className="btn sm ghost" onClick={() => setSettings({ kaiFatos: fatos.filter(x => x !== f) })}>✕</button></div>)}
+    </details>
+  </Card>
 }

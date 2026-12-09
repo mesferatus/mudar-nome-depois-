@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+  <shortcut android:shortcutId="kai" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/atalho_kai">
+    <intent android:action="com.kairotec.app.ATALHO" android:targetPackage="com.kairotec.app" android:targetClass="com.kairotec.app.MainActivity" android:data="kairotec://assistente" />
+  </shortcut>
+  <shortcut android:shortcutId="tarefa" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/atalho_tarefa">
+    <intent android:action="com.kairotec.app.ATALHO" android:targetPackage="com.kairotec.app" android:targetClass="com.kairotec.app.MainActivity" android:data="kairotec://nova" />
+  </shortcut>
+  <shortcut android:shortcutId="agenda" android:enabled="true" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/atalho_agenda">
+    <intent android:action="com.kairotec.app.ATALHO" android:targetPackage="com.kairotec.app" android:targetClass="com.kairotec.app.MainActivity" android:data="kairotec://agenda" />
+  </shortcut>
+</shortcuts>

@@ -5,12 +5,13 @@ import { hoursOf } from './recur'
 /** Indicadores do painel de BI pessoal para os últimos `days` dias. */
 export function insights(d: Data, days: number, now = new Date()) {
   const from = iso(addDays(now, -days)), fromIso = addDays(now, -days).toISOString()
-  const done = d.tasks.filter(t => t.status === 'done' && t.doneAt && t.doneAt >= from)
+  const to = iso(now) + '\uffff'
+  const done = d.tasks.filter(t => t.status === 'done' && t.doneAt && t.doneAt >= from && t.doneAt <= to)
   const withDue = done.filter(t => t.due)
   const onTime = withDue.filter(t => t.doneAt! <= t.due!)
   const lead = done.map(t => daysBetween(t.createdAt.slice(0, 10), t.doneAt!)).filter(n => n >= 0)
   const avgLead = lead.length ? Math.round((lead.reduce((a, b) => a + b, 0) / lead.length) * 10) / 10 : 0
-  const hours = d.tasks.reduce((s, t) => s + hoursOf(t, fromIso), 0)
+  const hours = d.tasks.reduce((s, t) => s + hoursOf(t, fromIso, now.toISOString()), 0)
   const meetingH = d.events.filter(e => e.date >= from && e.date <= iso(now)).reduce((s, e) => {
     const [a, b] = [e.start, e.end].map(x => +x.slice(0, 2) * 60 + +x.slice(3)); return s + Math.max(0, b - a) / 60
   }, 0)

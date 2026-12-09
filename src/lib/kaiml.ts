@@ -12,7 +12,13 @@
  *  • pares de palavras (bigramas) "muda_prazo"
  *  • pedacinhos de 3 letras       "#atr" "#tra"… → tolera erro de digitação ("atrazada")
  *
- * Os dois modelos votam; a resposta traz a intenção, a confiança e as 3 melhores alternativas
+ *  3. Regressão logística (softmax) treinada por gradiente — aprende o peso certo de cada pista,
+ *     inclusive pistas que pesam CONTRA uma intenção.
+ *
+ * Extras: entende negação ("não terminei" ≠ "terminei") e corrige erro de digitação comparando
+ * palavras desconhecidas com o vocabulário que ela já conhece.
+ *
+ * Os três modelos votam; a resposta traz a intenção, a confiança e as 3 melhores alternativas
  * (usadas no "você quis dizer…?").
  */
 const STOP = new Set('a o as os de da do das dos e em no na nos nas um uma pra para por com que me meu minha meus minhas eu voce kai favor ai la isso esse essa pfv por favor ta'.split(' '))
@@ -44,6 +50,7 @@ export function features(s: string): Map<string, number> {
     add(x, W.word)
     if (x.length > 5) add('~' + x.slice(0, 5), W.stem)
     if (i > 0) add(w[i - 1] + '_' + x, W.bi)
+    if (i > 0 && (w[i - 1] === 'nao' || w[i - 1] === 'nunca' || w[i - 1] === 'sem')) add('!' + x, W.word)
     if (x.length > 3) for (let j = 0; j + 3 <= x.length; j++) add('#' + x.slice(j, j + 3), W.tri)
   })
   return f
@@ -60,9 +67,36 @@ export interface Model {
   vocab: number
   idf: Record<string, number>
   vecs: { label: string; v: Map<string, number>; norm: number; weight: number }[]
+  lr?: Record<string, Map<string, number>>
+  words?: string[]
 }
 
-export function train(samples: Sample[]): Model {
+/** Regressão logística multinomial (poucas épocas de SGD; rápida até no celular). */
+function trainLR(classes: string[], xs: Map<string, number>[], ys: string[], ws: number[], epochs = 6): Record<string, Map<string, number>> {
+  const W: Record<string, Map<string, number>> = Object.fromEntries(classes.map(c => [c, new Map()]))
+  const order = xs.map((_, i) => i)
+  for (let ep = 0; ep < epochs; ep++) {
+    const eta = .5 / (1 + ep)
+    for (let i = order.length - 1; i > 0; i--) { const j = (i * 7919 + ep * 104729) % (i + 1); [order[i], order[j]] = [order[j], order[i]] }
+    for (const i of order) {
+      const x = xs[i], sc = classes.map(c => { let z = W[c].get('·b') ?? 0; x.forEach((v, k) => { z += v * (W[c].get(k) ?? 0) }); return z })
+      const mx = Math.max(...sc), ex = sc.map(z => Math.exp(z - mx)), se = ex.reduce((a, b) => a + b, 0)
+      classes.forEach((c, ci) => { const g = ((c === ys[i] ? 1 : 0) - ex[ci] / se) * eta * ws[i]; if (Math.abs(g) < 1e-4) return
+        const m = W[c]; x.forEach((v, k) => m.set(k, (m.get(k) ?? 0) * .9995 + g * v)); m.set('·b', (m.get('·b') ?? 0) + g * .1) })
+    }
+  }
+  return W
+}
+/** Distância de edição ≤ 1 (uma letra trocada, sobrando ou faltando). */
+function near1(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1 || a === b) return false
+  let i = 0, j = 0, e = 0
+  while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue } if (++e > 1) return false
+    if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++ } }
+  return e + (a.length - i) + (b.length - j) <= 1
+}
+
+export function train(samples: Sample[], fast = false): Model {
   const count: Record<string, number> = {}, like: Record<string, Record<string, number>> = {}, total: Record<string, number> = {}
   const df = new Map<string, number>(), feats = samples.map(s => features(s.text))
   feats.forEach(f => f.forEach((_, k) => df.set(k, (df.get(k) ?? 0) + 1)))
@@ -78,7 +112,9 @@ export function train(samples: Sample[]): Model {
     const v = new Map<string, number>(); feats[i].forEach((x, k) => v.set(k, x * idf[k]))
     return { label: s.label, v, norm: Math.hypot(...v.values()) || 1, weight: s.weight ?? 1 }
   })
-  return { classes, prior: Object.fromEntries(classes.map(c => [c, Math.log(count[c] / n)])), like, total, vocab: df.size, idf, vecs }
+  const lr = fast || classes.length < 2 ? undefined : trainLR(classes, vecs.map(x => { const u = new Map<string, number>(); x.v.forEach((v, k) => u.set(k, v / x.norm)); return u }), samples.map(s => s.label), samples.map(s => s.weight ?? 1), samples.length > 2500 ? 3 : 6)
+  const words = [...df.keys()].filter(k => /^[a-z0-9]{4,}$/.test(k))
+  return { classes, prior: Object.fromEntries(classes.map(c => [c, Math.log(count[c] / n)])), like, total, vocab: df.size, idf, vecs, lr, words }
 }
 
 const softmax = (xs: [string, number][]) => {
@@ -91,6 +127,10 @@ export interface Prediction { label?: string; conf: number; known: number; top: 
 /** Devolve a intenção mais provável, a confiança (0 a 1), quanto da frase o modelo conhece e as 3 melhores. */
 export function predict(m: Model, text: string): Prediction {
   const f = features(text)
+  // corrige erro de digitação: palavra desconhecida → a conhecida mais parecida (1 letra de diferença)
+  if (m.words) for (const k of [...f.keys()]) if (/^[a-z0-9]{4,}$/.test(k) && m.idf[k] === undefined) {
+    const fix = m.words.find(w => near1(k, w)); if (fix) { f.set(fix, (f.get(fix) ?? 0) + W.word * .8); if (fix.length > 5) f.set('~' + fix.slice(0, 5), (f.get('~' + fix.slice(0, 5)) ?? 0) + W.stem * .8) }
+  }
   if (!f.size || !m.classes.length) return { conf: 0, known: 0, top: [] }
   const words = [...f.keys()].filter(k => !k.startsWith('#'))
   const known = words.length ? words.filter(k => m.idf[k] !== undefined).length / words.length : 0
@@ -105,7 +145,11 @@ export function predict(m: Model, text: string): Prediction {
   const best = sims[0]?.sim ?? 0
   // voto: NB + kNN (o kNN só pesa se achou algo parecido)
   const a = Math.min(.6, best)
-  const mix = m.classes.map(c => ({ label: c, p: (1 - a) * nb[c] + a * (ks ? (knn[c] ?? 0) / ks : 0) })).sort((x, y) => y.p - x.p)
+  // 3) regressão logística
+  let lrp: Record<string, number> | undefined
+  if (m.lr) { const u = new Map<string, number>(); q.forEach((v, k) => u.set(k, v / qn))
+    lrp = softmax(m.classes.map(c => { const Wc = m.lr![c]; let z = Wc?.get('·b') ?? 0; u.forEach((v, k) => { z += v * (Wc?.get(k) ?? 0) }); return [c, z * 4] })) }
+  const mix = m.classes.map(c => { const base = (1 - a) * nb[c] + a * (ks ? (knn[c] ?? 0) / ks : 0); return { label: c, p: lrp ? .6 * base + .4 * lrp[c] : base } }).sort((x, y) => y.p - x.p)
   return { label: mix[0].label, conf: mix[0].p, known, top: mix.slice(0, 3) }
 }
 
@@ -115,6 +159,6 @@ export function accuracy(samples: Sample[]): number {
   // com muitas frases, testa uma amostra espalhada (fica rápido até no celular)
   const step = Math.max(1, Math.ceil(samples.length / 120))
   let ok = 0, n = 0
-  for (let i = 0; i < samples.length; i += step) { const m = train(samples.filter((_, j) => j !== i)); if (predict(m, samples[i].text).label === samples[i].label) ok++; n++ }
+  for (let i = 0; i < samples.length; i += step) { const m = train(samples.filter((_, j) => j !== i), samples.length > 300); if (predict(m, samples[i].text).label === samples[i].label) ok++; n++ }
   return ok / n
 }
