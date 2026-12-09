@@ -48,7 +48,7 @@ jobs:
           # "Compartilhar → Kairotec" em outros apps (texto e links)
           perl -0pi -e 's#(<intent-filter>\s*<action android:name="android.intent.action.MAIN" />)#<intent-filter><action android:name="android.intent.action.SEND" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="text/plain" /></intent-filter>\n            $1#' android/app/src/main/AndroidManifest.xml
           # atalhos ao segurar o ícone do app
-          perl -0pi -e 's#(<action android:name="android.intent.action.MAIN" />\s*<category android:name="android.intent.category.LAUNCHER" />\s*</intent-filter>)#$1\n            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />#' android/app/src/main/AndroidManifest.xml
+          perl -0pi -e 's#(<action android:name="android.intent.action.MAIN" />\s*<category android:name="android.intent.category.LAUNCHER" />\s*</intent-filter>)#$1\n            <meta-data android:name="android.app.shortcuts" android:resource="\@xml/shortcuts" />#' android/app/src/main/AndroidManifest.xml
           grep -n "KaiWidget\|SEND\|shortcuts" android/app/src/main/AndroidManifest.xml
           # microfone para gravar áudio nas notas
           grep -q RECORD_AUDIO android/app/src/main/AndroidManifest.xml || sed -i 's#<application#<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <application#' android/app/src/main/AndroidManifest.xml
