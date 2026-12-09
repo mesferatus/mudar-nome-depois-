@@ -225,7 +225,7 @@ export default function Notes() {
         {recent.length > 0 && <><div className="side-sec">Recentes</div>{recent.map(n => <div key={n.id} className={`titem ${n.id === sel ? 'on' : ''}`} onClick={() => open(n.id)}><span className="tcaret" /><span className="ticon">{n.icon ?? (n.db ? '🗂️' : '📄')}</span><span className="tt">{n.title || 'Sem título'}</span><small className="muted" style={{ marginLeft: 'auto', fontSize: 11 }}>{ago(n.updatedAt)}</small></div>)}</>}
         <div className="side-sec">Páginas</div>
         <Tree depth={0} />
-        <button className="titem ghost" onClick={() => setPicker('tpl')}><span className="tcaret" /><span className="ticon">✨</span><span className="tt">Começar de um modelo</span></button>
+        <button className="titem ghost" onClick={() => { setPicker('tpl'); setListOpen(false) }}><span className="tcaret" /><span className="ticon">✨</span><span className="tt">Começar de um modelo</span></button>
         <button className="titem ghost" onClick={() => newDatabase()}><span className="tcaret" /><span className="ticon">▦</span><span className="tt">Novo banco de dados</span></button>
         <button className="titem ghost" onClick={() => setTrashOpen(o => !o)}><span className="tcaret" /><span className="ticon">🗑</span><span className="tt">Lixeira {trash.length ? `(${trash.length})` : ''}</span></button>
         <AnimatePresence>{trashOpen && <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} style={{ overflow: 'hidden' }}>
@@ -239,7 +239,7 @@ export default function Notes() {
 
     <div className="neditor">
       <AnimatePresence>{picker === 'tpl' && <motion.div className="tpl-grid" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-        <div className="row" style={{ justifyContent: 'space-between' }}><h2 style={{ margin: 0 }}>Modelos</h2><Btn variant="ghost icon" onClick={() => setPicker(null)} aria-label="Fechar"><Icon n="x" /></Btn></div>
+        <div className="row" style={{ justifyContent: 'space-between' }}><h2 style={{ margin: 0 }}>Modelos</h2><Btn variant="ghost icon" onClick={() => { setPicker(null); if (!note) setListOpen(true) }} aria-label="Fechar"><Icon n="x" /></Btn></div>
         <div className="tpls">{TEMPLATES.map((t, i) => <motion.button key={t.id} className="tpl" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * .04 }} whileHover={{ y: -3 }}
           onClick={() => { create({ title: t.name, icon: t.icon, cover: t.cover, body: t.body }); toast('Página criada a partir do modelo') }}>
           <span className="tpl-c" style={{ background: coverBg(t.cover) }} /><span className="tpl-n">{t.icon} {t.name}</span></motion.button>)}</div>
