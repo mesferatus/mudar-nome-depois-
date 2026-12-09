@@ -53,7 +53,8 @@ export default function Dashboard() {
           </motion.button>
         })}</div>
         <div className="pl-h"><b>{sel === t ? 'Hoje' : `${WD[parse(sel).getDay()]}, ${fmt(sel)}`}</b><span className="muted">{plural(selEvents.length, 'compromisso', 'compromissos')} · {plural(selTasks.length, 'entrega', 'entregas')}</span>
-          <motion.button className="rc-open" whileTap={{ scale: .92 }} whileHover={{ y: -2 }} onClick={() => setRc(true)} title="Imprimir o resumo do dia">🧾 Recibo do dia</motion.button></div>
+          <motion.button className="rc-open" whileTap={{ scale: .9 }} whileHover={{ y: -2 }} onClick={() => setRc(true)} title="Recibo do dia: a impressorinha imprime seu resumo" aria-label="Recibo do dia">
+            <span className="mini-pr"><i className="mp-paper" /><i className="mp-body" /><i className="mp-led" /></span><span className="rc-l">Recibo</span></motion.button></div>
         <div className="scroll pl-body">
           {selEvents.length + selTasks.length === 0 ? <Empty icon="cal" text={sel === t ? 'Dia livre — bom momento para foco' : 'Nada marcado neste dia'} action="Evento" onAction={() => quick({ kind: 'event', date: sel })} /> :
             <div className="tl">
@@ -76,7 +77,7 @@ export default function Dashboard() {
         <motion.div className="hero" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 26 }}>
           <div className="k">Entregas no prazo</div>
           <div className="big">{m.done ? <CountUp value={m.onTimeRate} suffix="%" /> : '—'}</div>
-          <div className="sub">{m.done ? '' : 'Conclua a primeira entrega para medir · '}{plural(m.open, 'tarefa ativa', 'tarefas ativas')} · {m.openHours}h planejadas</div>
+          <div className="sub">{plural(m.open, 'tarefa ativa', 'tarefas ativas')} · {m.openHours}h planejadas</div>
           <div className="split">
             <div><span className="k">Próximos 7 dias</span><b className="gold">{plural(m.dueSoon, 'entrega', 'entregas')}</b></div>
             <div><span className="k">Precisam de atenção</span><b style={{ color: m.overdue ? 'var(--bad)' : undefined }}>{m.overdue} atrasada{m.overdue === 1 ? '' : 's'}{m.atRisk.length ? ` · ${m.atRisk.length} em risco` : ''}</b></div>

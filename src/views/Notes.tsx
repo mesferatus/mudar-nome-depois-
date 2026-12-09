@@ -94,10 +94,15 @@ export default function Notes() {
     if (f.size > 40e6) { toast('PDF grande demais (máx. 40 MB)'); return }
     toast('📄 A Kai está lendo o PDF…')
     try {
-      const { pdfText, pdfToMd } = await import('../lib/pdf')
-      const { text, pages } = await pdfText(await f.arrayBuffer())
-      if (!text) { toast('Esse PDF parece ser só imagem (escaneado) — não tem texto para ler'); return }
-      const name = f.name.replace(/\.pdf$/i, '')
+      const { pdfText, pdfToMd, ocrImages, pdfCanvases } = await import('../lib/pdf')
+      const isImg = f.type.startsWith('image/')
+      let text = '', pages = 1
+      if (!isImg) { const bytes = await f.arrayBuffer(); const r = await pdfText(bytes.slice(0)); text = r.text; pages = r.pages
+        if (!text) { if (!navigator.onLine) { toast('PDF escaneado: preciso de internet na 1ª vez para baixar o leitor de imagem'); return }
+          toast('🔎 PDF escaneado — lendo a imagem (pode levar um minutinho)…'); text = await ocrImages(await pdfCanvases(bytes)) } }
+      else { toast('🔎 Lendo a foto…'); text = await ocrImages([f]) }
+      if (!text) { toast('Não achei texto nesse arquivo'); return }
+      const name = f.name.replace(/\.(pdf|png|jpe?g|webp)$/i, '')
       const n = create({ title: name, icon: '📕', folder: 'PDFs', tags: ['pdf'], body: pdfToMd(f.name, text, summarize(text, 3)) })
       const acts = extractActions(data, text)
       if (acts.length) setTimeout(() => setKaiOut({ acts, on: Object.fromEntries(acts.map((_, i) => [i, true])) }), 60)
@@ -170,9 +175,9 @@ export default function Notes() {
     <aside className="nlist">
       <div className="row" style={{ marginBottom: 12 }}>
         <input className="input" placeholder="Buscar em tudo…" value={q} onChange={e => setQ(e.target.value)} />
-        <Btn variant="icon ghost" onClick={() => pdfIn.current?.click()} aria-label="Ler PDF" title="📄 Ler PDF com a Kai">📄</Btn>
+        <Btn variant="icon ghost" onClick={() => pdfIn.current?.click()} aria-label="Ler PDF" title="📄 Ler PDF ou foto com a Kai">📄</Btn>
         <Btn variant="icon primary desk-only" onClick={() => create()} aria-label="Nova página"><Icon n="plus" /></Btn>
-        <input ref={pdfIn} type="file" accept="application/pdf,.pdf" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) readPdf(f) }} />
+        <input ref={pdfIn} type="file" accept="application/pdf,.pdf,image/*" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) readPdf(f) }} />
       </div>
       {q ? <div>{hits.length ? hits.map(n => <div key={n.id} className="titem" onClick={() => { open(n.id); setQ('') }}><span className="ticon">{n.icon ?? '📄'}</span><span className="tt">{n.title}</span></div>) : <div className="muted" style={{ padding: 10 }}>Nada encontrado</div>}</div> : <>
         {favs.length > 0 && <><div className="side-sec">Favoritos</div>{favs.map(n => <div key={n.id} className={`titem ${n.id === sel ? 'on' : ''}`} onClick={() => open(n.id)}><span className="tcaret" /><span className="ticon">{n.icon ?? '📄'}</span><span className="tt">{n.title}</span></div>)}</>}

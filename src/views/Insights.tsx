@@ -3,6 +3,7 @@ import { motion } from 'framer-motion'
 import { useStore } from '../lib/store'
 import { insights } from '../lib/insights'
 import { printMonthReport } from '../lib/printreport'
+import { KpiPanel, MoodChart } from '../components/Extras'
 import { Card, Page, Seg, CountUp, Empty, plural } from '../components/ui'
 
 /** Painel de BI pessoal: horas, prazos, lead time e ritmo, por período. */
@@ -68,5 +69,6 @@ export default function Insights() {
         </div>
       </Card>
     </div>
+    <div className="ins-extra"><KpiPanel /><MoodChart /></div>
   </Page>
 }

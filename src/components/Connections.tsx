@@ -40,7 +40,7 @@ export function Connections() {
   const icsEvents = data.events.filter(e => e.source === 'ics').length
 
   return <>
-    <MsAccount />
+    <details className="adv"><summary>Avançado: conta Microsoft</summary><MsAccount /></details>
     <Card title="Outlook" sub={desk ? (s.outlookAuto ? `automático · ${ago(s.lastOutlookSync)}` : '') : 'no app de desktop'}>
       {desk ? <>
         <div className="list-row"><span className="cx-ic">📅</span><div style={{ flex: 1 }}><b>Agenda do Outlook deste computador</b>
@@ -48,7 +48,7 @@ export function Connections() {
           <Btn variant="sm" disabled={busy === 'outlook'} onClick={outlookNow}>{busy === 'outlook' ? 'Lendo…' : 'Sincronizar agora'}</Btn></div>
         <label className="list-row" style={{ cursor: 'pointer' }}><input type="checkbox" checked={!!s.outlookAuto} onChange={e => { setSettings({ outlookAuto: e.target.checked }); if (e.target.checked) outlookNow() }} />
           <div style={{ flex: 1 }}><b>Sincronizar sozinho a cada 15 minutos</b><div className="muted" style={{ fontSize: 12 }}>As reuniões aparecem no Calendário, no "Seu dia" e nos lembretes. Você pode ligar cada uma a um projeto.</div></div></label>
-      </> : <div className="muted" style={{ fontSize: 13 }}>A leitura automática do Outlook funciona no <b>app de desktop (.exe)</b>. Aqui no navegador, use a assinatura de link abaixo ou importe um arquivo .ics.</div>}
+      </> : <div className="muted" style={{ fontSize: 13 }}>Automático só no app do PC. Aqui, use a assinatura de link abaixo ou importe um arquivo .ics.</div>}
       <div className="list-row" style={{ alignItems: 'flex-start' }}><span className="cx-ic">🔗</span><div style={{ flex: 1 }}><b>Assinar link de calendário (.ics)</b>
         <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>Para o "novo Outlook" ou Outlook na web: Configurações → Calendário → Calendários compartilhados → <i>Publicar um calendário</i> → copie o link ICS. Atualiza a cada 30 min. {icsEvents ? `${icsEvents} eventos.` : ''}</div>
         <div className="row"><input className="input" placeholder="https://outlook.office365.com/owa/calendar/…/calendar.ics" value={ics} onChange={e => setIcs(e.target.value)} />

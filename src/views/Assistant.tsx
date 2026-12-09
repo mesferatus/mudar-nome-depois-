@@ -10,7 +10,7 @@ import { achievements, OUTFITS } from '../lib/wellbeing'
 import { season } from '../lib/life'
 import { ELEVEN_VOICES, elevenKey, setElevenKey, speak, stopSpeaking } from '../lib/speech'
 import { habitsOfTime, lateForecast, pushAccuracy } from '../lib/kaiplus'
-import { brainAccuracy, brainSize, routineHints, INTENTS, kai, norm, runIntent, type KaiReply } from '../lib/kai'
+import { brainAccuracy, routineHints, INTENTS, kai, norm, runIntent, type KaiReply } from '../lib/kai'
 
 type Msg = { role: 'user' | 'assistant'; content: string; acoes?: Action[]; applied?: boolean; sugestoes?: KaiReply['sugestoes']; pergunta?: string; intent?: string; ml?: boolean; voto?: 'bom' | 'ruim' }
 const CHIPS = ['Me lembra de beber água em 1 hora', 'O que tenho hoje?', 'Por onde eu começo?', 'O que está atrasado?', 'Planeja minha semana', 'Resumo pro gestor', 'Como estou indo?']
@@ -177,7 +177,7 @@ export default function Assistant() {
           {voz === 'elevenlabs' && <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
             <input className="input" type="password" placeholder="Sua chave da ElevenLabs (xi-api-key)" value={key} onChange={e => setKey(e.target.value)} onBlur={() => { setElevenKey(key); if (key) toast('Chave salva só neste aparelho 🔒') }} autoComplete="off" />
             <select className="input" value={data.settings.kaiVozId ?? ELEVEN_VOICES[0].id} onChange={e => setSettings({ kaiVozId: e.target.value })} aria-label="Voz">{ELEVEN_VOICES.map(v => <option key={v.id} value={v.id}>{v.nome}</option>)}</select>
-            <small className="muted">Crie a chave grátis em elevenlabs.io → Profile → API Keys. Ela fica só neste aparelho. Sem internet ou sem créditos, a Kai usa a voz do aparelho.</small>
+            <small className="muted">Chave grátis em elevenlabs.io → API Keys. Fica só neste aparelho.</small>
           </div>}
           {voz !== 'off' && <Btn variant="sm" onClick={async () => { const r = await speak(`Oi${data.settings.userName ? ', ' + data.settings.userName.split(' ')[0] : ''}! Eu sou a Kai. Bora organizar o dia?`, voz, data.settings.kaiVozId); if (r === 'fallback') toast('A ElevenLabs não respondeu — usei a voz do aparelho') }} style={{ marginTop: 10 }}>▶ Testar voz</Btn>}
         </Card>
@@ -210,9 +210,7 @@ export default function Assistant() {
           </div>
         </Card>
         <Card title="Como a Kai aprende" sub="regras + aprendizado de máquina">
-          <div className="ai-steps"><p className="muted">Ela reconhece o pedido pelas palavras (“adia”, “cria”, “atrasado”…), entende datas e nomes de tarefas e propõe a ação. Nada muda sem você confirmar.</p>
-            <p className="muted">🧠 Quando nenhuma regra serve, dois <b>modelos de aprendizado de máquina</b> que rodam aqui no aparelho votam juntos: um Naive Bayes com TF-IDF e um k-NN que compara com as frases mais parecidas. Eles entendem sinônimos e erros de digitação, treinam com {brainSize(taught)} frases (as que você ensina valem em dobro) e hoje acertam <b>{acc}%</b> das frases que nunca viram. Ela também <b>aprende sozinha</b>: cada resposta que você aprova (ou marca 👍) vira exemplo de treino — já são {auto.length}. No uso real ela acertou {stats.ok + stats.erro ? Math.round(stats.ok / (stats.ok + stats.erro) * 100) : 100}% ({stats.ok} 👍 · {stats.erro} 👎).</p>
-            <p className="muted">Não entendeu? Escolha uma opção <b>ou só diga de outro jeito</b> — ela liga as duas frases sozinha.</p>
+          <div className="ai-steps"><p className="muted">Entende pelas palavras e, quando não sabe, um modelo de ML aqui no aparelho decide. Nada muda sem você confirmar — e cada 👍 ensina ela.</p>
             <details><summary className="muted" style={{ cursor: 'pointer' }}>Tudo o que ela sabe fazer</summary><ul className="muted" style={{ fontSize: 13, paddingLeft: 18 }}>{INTENTS.filter(i => !['oi', 'valeu'].includes(i.id)).map(i => <li key={i.id}>{i.label}: “{i.exemplo}”</li>)}</ul></details>
           </div>
         </Card>

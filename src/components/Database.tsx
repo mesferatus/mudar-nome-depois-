@@ -4,11 +4,12 @@ import { useStore, uid } from '../lib/store'
 import type { Calc, DbFilter, DbSchema, DbView, FilterOp, Note, Prop, PropType } from '../lib/types'
 import { coverBg } from '../lib/art'
 import { applyFilters, calc, CALCS, cellValue, multiVals, newDbSchema, OPS, OPT_COLORS } from '../lib/dbschema'
+import { guessCol, parseCsv } from '../lib/extras'
 import { fmt } from '../lib/date'
 import { Icon, Seg, Empty } from './ui'
 
-const TYPE_LABEL: Record<PropType, string> = { text: 'Texto', number: 'Número', select: 'Seleção', multi: 'Multi-seleção', date: 'Data', checkbox: 'Caixa', url: 'Link', progress: 'Progresso', created: 'Criado em', updated: 'Editado em' }
-const TYPE_ICON: Record<PropType, string> = { text: 'Aa', number: '#', select: '◉', multi: '☰', date: '📅', checkbox: '☑', url: '🔗', progress: '▰', created: '🕐', updated: '✎' }
+const TYPE_LABEL: Record<PropType, string> = { text: 'Texto', number: 'Número', select: 'Seleção', multi: 'Multi-seleção', date: 'Data', checkbox: 'Caixa', url: 'Link', progress: 'Progresso', created: 'Criado em', updated: 'Editado em', formula: 'Fórmula', relation: 'Relação' }
+const TYPE_ICON: Record<PropType, string> = { text: 'Aa', number: '#', select: '◉', multi: '☰', date: '📅', checkbox: '☑', url: '🔗', progress: '▰', created: '🕐', updated: '✎', formula: 'ƒ', relation: '↗' }
 const today = () => new Date().toISOString().slice(0, 10)
 /** Texto curto de um valor (cartões, galeria, lista). */
 const show = (p: Prop, v: unknown) => p.type === 'date' || p.type === 'created' || p.type === 'updated' ? fmt(String(v)) : p.type === 'progress' ? `${v}%` : p.type === 'checkbox' ? (v ? '☑ ' : '☐ ') + p.name : String(v)
@@ -19,6 +20,19 @@ export const newDb = newDbSchema
 export function PropValue({ prop, value, onChange, onAddOption }: { prop: Prop; value: unknown; onChange: (v: string | number | boolean | undefined) => void; onAddOption: (name: string) => void }) {
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
+  const { data } = useStore()
+  if (prop.type === 'formula') return <span className={`db-auto ${typeof value === 'string' && value.startsWith('erro') ? 'bad' : ''}`}>{value === undefined ? <span className="muted">—</span> : typeof value === 'number' ? value.toLocaleString('pt-BR') : String(value)}</span>
+  if (prop.type === 'relation') {
+    const ids = multiVals(value), pages = data.notes.filter(n => !n.trashed && !n.db && (prop.relDb ? n.parentId === prop.relDb : true))
+    const set = (l: string[]) => onChange(l.length ? l.join(', ') : undefined)
+    return <div className="db-sel" onClick={() => setOpen(true)}>
+      {ids.length ? ids.map(id => { const n = data.notes.find(x => x.id === id); return n && <button key={id} className="pill-o rel" onClick={e => { e.stopPropagation(); window.dispatchEvent(new CustomEvent('kairotec:open-note', { detail: id })) }}>{n.icon ?? '📄'} {n.title || 'Sem título'}</button> }) : <span className="muted">—</span>}
+      <AnimatePresence>{open && <motion.div className="db-menu" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} onClick={e => e.stopPropagation()}>
+        <input autoFocus className="db-in" placeholder="Buscar página…" value={q} onChange={e => setQ(e.target.value)} onBlur={() => setTimeout(() => setOpen(false), 150)} onKeyDown={e => e.key === 'Escape' && setOpen(false)} />
+        {pages.filter(n => n.title.toLowerCase().includes(q.toLowerCase())).slice(0, 30).map(n => <button key={n.id} className={ids.includes(n.id) ? 'on' : ''} onMouseDown={e => { e.preventDefault(); set(ids.includes(n.id) ? ids.filter(x => x !== n.id) : [...ids, n.id]) }}>{ids.includes(n.id) ? '✓ ' : ''}{n.icon ?? '📄'} {n.title || 'Sem título'}</button>)}
+      </motion.div>}</AnimatePresence>
+    </div>
+  }
   if (prop.type === 'checkbox') return <input type="checkbox" className="db-check" checked={!!value} onChange={e => onChange(e.target.checked)} />
   if (prop.type === 'date') return <label className="db-date">
     <span className={value ? '' : 'muted'}>{value ? new Date(value + 'T12:00').toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}</span>
@@ -63,7 +77,7 @@ export function PropValue({ prop, value, onChange, onAddOption }: { prop: Prop; 
 
 /** Banco de dados de página inteira, como no Notion: cada linha é uma página com propriedades. */
 export function Database({ db, open }: { db: Note; open: (id: string) => void }) {
-  const { data, upsertNote } = useStore()
+  const { data, upsertNote, toast } = useStore()
   const schema = db.db!
   const [q, setQ] = useState('')
   const [colMenu, setColMenu] = useState<string | null>(null)
@@ -74,10 +88,25 @@ export function Database({ db, open }: { db: Note; open: (id: string) => void })
   const setVal = (row: Note, pid: string, v: unknown) => upsertNote({ id: row.id, props: { ...row.props, [pid]: v as string } })
 
   const [showF, setShowF] = useState(false)
+  const importCsv = (text: string) => {
+    const rows0 = parseCsv(text); if (rows0.length < 2) { toast('CSV vazio ou sem cabeçalho'); return }
+    const [head, ...body] = rows0
+    const titleCol = Math.max(0, head.findIndex(h => /^(nome|t[ií]tulo|title|item|descri)/i.test(h)))
+    const props = [...schema.props]; const map: { col: number; pid: string; conv: (v: string) => string | number | boolean | undefined }[] = []
+    head.forEach((h, col) => { if (col === titleCol || !h) return
+      const g = guessCol(body.map(r => r[col] ?? ''))
+      let p = props.find(x => x.name.toLowerCase() === h.toLowerCase())
+      if (!p) { p = { id: uid(), name: h, type: g.type, ...(g.type === 'select' ? { options: [...new Set(body.map(r => r[col]).filter(Boolean))].map((n, i) => ({ name: n, color: OPT_COLORS[i % OPT_COLORS.length] })) } : {}) }; props.push(p) }
+      map.push({ col, pid: p.id, conv: g.conv }) })
+    setSchema({ props })
+    const hoje = new Date().toISOString().slice(0, 10)
+    for (const r of body) upsertNote({ title: r[titleCol] ?? '', parentId: db.id, icon: '📄', body: '', props: { _criado: hoje, ...Object.fromEntries(map.map(m => [m.pid, m.conv(r[m.col] ?? '')]).filter(([, v]) => v !== undefined)) } })
+    toast(`⬆ ${body.length} ${body.length === 1 ? 'linha importada' : 'linhas importadas'}`)
+  }
   const filters = schema.filters ?? []
   const setFilter = (i: number, p: Partial<DbFilter>) => setSchema({ filters: filters.map((f, j) => j === i ? { ...f, ...p } : f) })
   const visible = schema.props.filter(p => !schema.hidden?.includes(p.id))
-  const val = (r: Note, pid: string) => { const p = schema.props.find(x => x.id === pid); return p ? cellValue(r, p) : undefined }
+  const val = (r: Note, pid: string) => { const p = schema.props.find(x => x.id === pid); return p ? cellValue(r, p, schema.props) : undefined }
   let rows = data.notes.filter(n => n.parentId === db.id && !n.trashed && (!q || n.title.toLowerCase().includes(q.toLowerCase())))
   rows = applyFilters(rows, schema.props, filters)
   if (schema.sort) { const { prop, dir } = schema.sort; rows = [...rows].sort((a, b) => { const va = prop === 'title' ? a.title : val(a, prop), vb = prop === 'title' ? b.title : val(b, prop); return (va === vb ? 0 : va === undefined ? 1 : vb === undefined ? -1 : va > vb ? 1 : -1) * dir }) }
@@ -97,6 +126,7 @@ export function Database({ db, open }: { db: Note; open: (id: string) => void })
       <span style={{ flex: 1 }} />
       <input className="input" style={{ width: 150, height: 34 }} placeholder="Buscar…" value={q} onChange={e => setQ(e.target.value)} />
       <button className={`btn sm ${filters.length ? 'primary' : 'ghost'}`} onClick={() => setShowF(v => !v)}>⚲ Filtros{filters.length ? ` (${filters.length})` : ''}</button>
+      <label className="btn sm ghost" title="Importar linhas de um CSV">⬆ CSV<input type="file" accept=".csv,text/csv,.tsv,.txt" hidden onChange={async e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) importCsv(await f.text()) }} /></label>
       <button className="btn sm primary" onClick={() => addRow()}><Icon n="plus" s={14} /> Novo</button>
     </div>
 
@@ -129,6 +159,11 @@ export function Database({ db, open }: { db: Note; open: (id: string) => void })
             <input className="db-in" defaultValue={p.name} onBlur={e => setProp(p.id, { name: e.target.value || p.name })} onKeyDown={e => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
             <div className="db-menu-t">Tipo</div>
             {(Object.keys(TYPE_LABEL) as PropType[]).map(t => <button key={t} className={p.type === t ? 'on' : ''} onClick={() => setProp(p.id, { type: t, options: t === 'select' || t === 'multi' ? p.options ?? [] : p.options })}>{TYPE_ICON[t]} {TYPE_LABEL[t]}</button>)}
+            {p.type === 'formula' && <><div className="db-menu-t">Fórmula</div>
+              <input className="db-in" defaultValue={p.formula ?? ''} placeholder="Ex.: Horas * Valor" onBlur={e => setProp(p.id, { formula: e.target.value })} onKeyDown={e => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
+              <div className="muted" style={{ fontSize: 11, padding: '2px 8px' }}>Use nomes das colunas, + − * /, ( ), min, max, arred, abs, hoje</div></>}
+            {p.type === 'relation' && <><div className="db-menu-t">Ligar com</div>
+              <select className="db-in" value={p.relDb ?? ''} onChange={e => setProp(p.id, { relDb: e.target.value || undefined })}><option value="">Qualquer página</option>{data.notes.filter(n => n.db && !n.trashed && n.id !== db.id).map(n => <option key={n.id} value={n.id}>{n.icon} {n.title}</option>)}</select></>}
             <button onClick={() => { setSchema({ hidden: [...(schema.hidden ?? []), p.id] }); setColMenu(null) }}>👁 Ocultar coluna</button>
             <button className="danger" onClick={() => { setSchema({ props: schema.props.filter(x => x.id !== p.id) }); setColMenu(null) }}>Excluir propriedade</button>
           </motion.div>}</AnimatePresence>
@@ -138,7 +173,7 @@ export function Database({ db, open }: { db: Note; open: (id: string) => void })
       <tbody>
         {rows.map(r => <motion.tr key={r.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
           <td className="db-title"><span>{r.icon ?? '📄'}</span><input className="db-in" value={r.title} placeholder="Sem título" onChange={e => upsertNote({ id: r.id, title: e.target.value })} /><button className="db-open" onClick={() => open(r.id)}>Abrir</button></td>
-          {visible.map(p => <td key={p.id}><PropValue prop={p} value={cellValue(r, p)} onChange={v => setVal(r, p.id, v)} onAddOption={n => addOption(p.id, n)} /></td>)}
+          {visible.map(p => <td key={p.id}><PropValue prop={p} value={cellValue(r, p, schema.props)} onChange={v => setVal(r, p.id, v)} onAddOption={n => addOption(p.id, n)} /></td>)}
           <td />
         </motion.tr>)}
         <tr><td colSpan={visible.length + 2}><button className="db-new" onClick={() => addRow()}>+ Nova linha</button></td></tr>
@@ -163,7 +198,7 @@ export function Database({ db, open }: { db: Note; open: (id: string) => void })
           <div className="db-col-h">{groupProp.type === 'checkbox' ? <span className="pill-o">{g ? '☑ ' : '☐ '}{groupProp.name}</span> : opt ? <span className="pill-o" style={{ background: `color-mix(in srgb, ${opt.color} 28%, transparent)` }}>{String(g)}</span> : <span className="muted">Sem {groupProp.name.toLowerCase()}</span>}<span className="muted">{items.length}</span></div>
           {items.map(r => <motion.div layout key={r.id} className="db-card" draggable onDragStart={() => setDragRow(r.id)} onClick={() => open(r.id)} whileHover={{ y: -2 }}>
             <b>{r.icon} {r.title || 'Sem título'}</b>
-            <div className="db-card-p">{visible.filter(p => p.id !== groupProp.id && cellValue(r, p) !== undefined && p.type !== 'updated' && p.type !== 'created').map(p => <span key={p.id} className="chip">{show(p, cellValue(r, p))}</span>)}</div>
+            <div className="db-card-p">{visible.filter(p => p.id !== groupProp.id && cellValue(r, p, schema.props) !== undefined && p.type !== 'updated' && p.type !== 'relation' && p.type !== 'created').map(p => <span key={p.id} className="chip">{show(p, cellValue(r, p, schema.props))}</span>)}</div>
           </motion.div>)}
           <button className="db-new" onClick={() => addRow(g === undefined ? {} : { [groupProp.id]: g as string })}>+ Novo</button>
         </div>
@@ -174,7 +209,7 @@ export function Database({ db, open }: { db: Note; open: (id: string) => void })
       {rows.map(r => <motion.button key={r.id} className="db-gcard" onClick={() => open(r.id)} whileHover={{ y: -4 }} layout>
         <span className="db-gc" style={{ background: coverBg(r.cover) ?? 'var(--card-2)' }}>{!r.cover && <span style={{ fontSize: 34 }}>{r.icon ?? '📄'}</span>}</span>
         <span className="db-gt">{r.cover && r.icon} {r.title || 'Sem título'}</span>
-        <span className="db-card-p" style={{ padding: '0 12px 12px' }}>{visible.filter(p => r.props?.[p.id] !== undefined && p.type !== 'checkbox').slice(0, 3).map(p => <span key={p.id} className="chip">{show(p, r.props![p.id])}</span>)}</span>
+        <span className="db-card-p" style={{ padding: '0 12px 12px' }}>{visible.filter(p => r.props?.[p.id] !== undefined && p.type !== 'checkbox' && p.type !== 'relation').slice(0, 3).map(p => <span key={p.id} className="chip">{show(p, r.props![p.id])}</span>)}</span>
       </motion.button>)}
       <button className="db-gcard ghost" onClick={() => addRow()}><span className="db-gc" /><span className="db-gt muted">+ Novo</span></button>
     </div>}
@@ -182,7 +217,7 @@ export function Database({ db, open }: { db: Note; open: (id: string) => void })
     {schema.view === 'list' && <div className="db-list">
       {rows.map(r => <motion.div layout key={r.id} className="db-li" onClick={() => open(r.id)}>
         <span>{r.icon ?? '📄'}</span><b>{r.title || 'Sem título'}</b><span style={{ flex: 1 }} />
-        {visible.filter(p => r.props?.[p.id] !== undefined && p.type !== 'checkbox').slice(0, 3).map(p => <span key={p.id} className="chip">{show(p, r.props![p.id])}</span>)}
+        {visible.filter(p => r.props?.[p.id] !== undefined && p.type !== 'checkbox' && p.type !== 'relation').slice(0, 3).map(p => <span key={p.id} className="chip">{show(p, r.props![p.id])}</span>)}
       </motion.div>)}
       <button className="db-new" onClick={() => addRow()}>+ Nova linha</button>
     </div>}

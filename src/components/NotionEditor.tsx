@@ -44,7 +44,31 @@ const Sticker = createReactBlockSpec(
   </div> },
 )
 
-const schema = withMultiColumn(BlockNoteSchema.create({ blockSpecs: { ...base.blockSpecs, callout: Callout(), pageLink: PageLink(), database: DatabaseBlock(), sticker: Sticker() } }))
+// Desenho à mão livre (mouse, dedo ou caneta). Guarda como imagem leve (PNG) no próprio bloco.
+function DrawPad({ src, save }: { src: string; save: (url: string) => void }) {
+  const ref = useRef<HTMLCanvasElement>(null), drawing = useRef(false), last = useRef<[number, number] | null>(null)
+  const [cor, setCor] = useState('#e0566f'), [esp, setEsp] = useState(3)
+  useEffect(() => { const c = ref.current; if (!c || !src) return; const img = new Image(); img.onload = () => c.getContext('2d')!.drawImage(img, 0, 0); img.src = src }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const pos = (e: React.PointerEvent) => { const r = ref.current!.getBoundingClientRect(); return [(e.clientX - r.left) * (ref.current!.width / r.width), (e.clientY - r.top) * (ref.current!.height / r.height)] as [number, number] }
+  const line = (a: [number, number], b: [number, number], pr: number) => { const x = ref.current!.getContext('2d')!; x.strokeStyle = cor; x.lineWidth = esp * (cor === 'apagar' ? 4 : 0.6 + pr); x.lineCap = 'round'; x.globalCompositeOperation = cor === 'apagar' ? 'destination-out' : 'source-over'; x.beginPath(); x.moveTo(...a); x.lineTo(...b); x.stroke() }
+  return <div className="bn-draw" contentEditable={false}>
+    <canvas ref={ref} width={900} height={420}
+      onPointerDown={e => { e.preventDefault(); (e.target as HTMLElement).setPointerCapture(e.pointerId); drawing.current = true; last.current = pos(e) }}
+      onPointerMove={e => { if (!drawing.current) return; const p = pos(e); line(last.current!, p, e.pressure || .5); last.current = p }}
+      onPointerUp={() => { if (!drawing.current) return; drawing.current = false; save(ref.current!.toDataURL('image/png')) }} />
+    <div className="bn-draw-t">{['#e0566f', '#2b2b2b', '#3b82f6', '#22a06b', '#f5a524'].map(c => <button key={c} className={cor === c ? 'on' : ''} style={{ background: c }} onClick={() => setCor(c)} aria-label={'Cor ' + c} />)}
+      <button className={cor === 'apagar' ? 'on er' : 'er'} onClick={() => setCor('apagar')} title="Borracha">⌫</button>
+      <input type="range" min={1} max={10} value={esp} onChange={e => setEsp(Number(e.target.value))} aria-label="Espessura" />
+      <button className="er" title="Limpar tudo" onClick={() => { ref.current!.getContext('2d')!.clearRect(0, 0, 900, 420); save('') }}>🗑</button></div>
+  </div>
+}
+const Drawing = createReactBlockSpec(
+  { type: 'drawing', propSchema: { src: { default: '' } }, content: 'none' },
+  { render: ({ block, editor }) => editor.isEditable ? <DrawPad src={block.props.src} save={src => editor.updateBlock(block, { props: { src } } as any)} />
+    : block.props.src ? <img className="bn-draw-img" src={block.props.src} alt="Desenho" /> : <span className="muted">Desenho vazio</span> },
+)
+
+const schema = withMultiColumn(BlockNoteSchema.create({ blockSpecs: { ...base.blockSpecs, callout: Callout(), pageLink: PageLink(), database: DatabaseBlock(), sticker: Sticker(), drawing: Drawing() } }))
 
 const dark = () => getComputedStyle(document.documentElement).colorScheme.includes('dark')
 const readFile = (f: File) => new Promise<string>((ok, bad) => {
@@ -86,6 +110,8 @@ export function NotionEditor({ doc, body, onChange, onLink, renderDb, onCreate, 
         onItemClick: () => insert({ type: 'database', props: { dbId: onCreate('dbview') } }) },
       { title: 'Adesivo', subtext: 'Adesivo fofo (clique para trocar)', aliases: ['adesivo', 'sticker', 'emoji', 'kai'], group: 'Kairotec', icon: <span>🎀</span>,
         onItemClick: () => insert({ type: 'sticker', props: { s: 'kai', tilt: -6 } }) },
+      { title: 'Desenho', subtext: 'Desenhe à mão livre (dedo ou caneta)', aliases: ['desenho', 'desenhar', 'draw', 'rabisco', 'quadro'], group: 'Kairotec', icon: <span>✏️</span>,
+        onItemClick: () => insert({ type: 'drawing', props: { src: '' } }) },
       { title: 'Destaque', subtext: 'Caixa com ícone (callout)', aliases: ['callout', 'destaque', 'aviso'], group: 'Kairotec', icon: <span>💡</span>,
         onItemClick: () => insert({ type: 'callout', props: { icon: '💡' }, content: [] as any }) },
       ...([['resumir', 'Kai: resumir a página', 'Resumo com as frases principais', '📝', ['resumo', 'resumir', 'kai']], ['extrair', 'Kai: extrair tarefas', 'Acha tarefas e compromissos no texto', '✅', ['tarefas', 'extrair', 'kai']],

@@ -1,3 +1,4 @@
+import { evalFormula } from './extras'
 import type { Calc, DbFilter, DbSchema, FilterOp, Note, Prop } from './types'
 
 export const OPT_COLORS = ['#e6a87c', '#b9c7e8', '#9fcf9a', '#f0a6ca', '#f0c27a', '#c9a7ff', '#ef8a7a', '#9fd3c7']
@@ -16,7 +17,8 @@ export const newDbSchema = (): DbSchema => ({
 const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
 /** Valor de uma propriedade numa linha (inclui as automáticas: criado/editado). */
-export function cellValue(row: Note, prop: Prop): string | number | boolean | undefined {
+export function cellValue(row: Note, prop: Prop, props?: Prop[]): string | number | boolean | undefined {
+  if (prop.type === 'formula') return props ? evalFormula(prop.formula ?? '', row, props) : undefined
   if (prop.type === 'updated') return row.updatedAt?.slice(0, 10)
   if (prop.type === 'created') return (row.props?._criado as string | undefined) ?? row.updatedAt?.slice(0, 10)
   return row.props?.[prop.id]
@@ -34,7 +36,7 @@ export function applyFilters(rows: Note[], props: Prop[], filters: DbFilter[] = 
   return rows.filter(r => fs.every(f => {
     const prop = f.prop === 'title' ? undefined : props.find(p => p.id === f.prop)
     if (f.prop !== 'title' && !prop) return true
-    const raw = prop ? cellValue(r, prop) : r.title
+    const raw = prop ? cellValue(r, prop, props) : r.title
     const empty = raw === undefined || raw === '' || raw === false
     if (f.op === 'vazio') return empty
     if (f.op === 'preenchido') return !empty

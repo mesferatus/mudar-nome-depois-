@@ -1,3 +1,4 @@
+import { hashPin } from '../lib/extras'
 import { useEffect, useState, type ReactNode } from 'react'
 import { listBackups, makeBackup, type Backup } from '../lib/backup'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -107,6 +108,9 @@ export default function Settings() {
           <div className="field"><label>Seu nome</label><input className="input" value={s.userName} onChange={e => setSettings({ userName: e.target.value })} placeholder="Como quer ser chamada?" /></div>
           <div className="field"><label>Semana começa</label><Seg value={String(s.weekStart) as '0' | '1'} onChange={v => setSettings({ weekStart: Number(v) as 0 | 1 })} options={[{ v: '1', l: 'Segunda' }, { v: '0', l: 'Domingo' }]} /></div>
           <div className="field"><label>Sons fofinhos 🔔</label><Seg value={s.sounds === false ? 'off' : 'on'} onChange={v => { setSettings({ sounds: v === 'on' }); if (v === 'on') { setSoundOn(true); play('chime') } }} options={[{ v: 'on', l: 'Ligados' }, { v: 'off', l: 'Desligados' }]} /></div>
+          <div className="field"><label>🔒 PIN para abrir</label>{s.pinHash
+            ? <Btn variant="ghost" onClick={() => { if (confirm('Tirar o PIN do app?')) setSettings({ pinHash: undefined }) }}>Ligado · remover</Btn>
+            : <Btn variant="ghost" onClick={async () => { const p = prompt('Escolha um PIN de 4 a 8 números'); if (!p) return; if (!/^\d{4,8}$/.test(p)) { alert('Use só números, de 4 a 8 dígitos'); return } if (prompt('Repita o PIN') !== p) { alert('Os PINs não batem'); return } setSettings({ pinHash: await hashPin(p) }) }}>Definir PIN</Btn>}</div>
         </div>
         </Sec>
         <Sec id="tema" {...p} icon={<span className="sec-sw" style={{ background: `linear-gradient(135deg, ${cur.c[1]}, ${cur.c[2]})` }} />} title="Tema" sub={cur.name}>
