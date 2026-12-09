@@ -10,7 +10,7 @@ import { achievements, OUTFITS } from '../lib/wellbeing'
 import { season } from '../lib/life'
 import { brainAccuracy, brainSize, routineHints, INTENTS, kai, norm, runIntent, type KaiReply } from '../lib/kai'
 
-type Msg = { role: 'user' | 'assistant'; content: string; acoes?: Action[]; applied?: boolean; sugestoes?: KaiReply['sugestoes']; pergunta?: string }
+type Msg = { role: 'user' | 'assistant'; content: string; acoes?: Action[]; applied?: boolean; sugestoes?: KaiReply['sugestoes']; pergunta?: string; intent?: string; ml?: boolean; voto?: 'bom' | 'ruim' }
 const CHIPS = ['Me lembra de beber água em 1 hora', 'O que tenho hoje?', 'Por onde eu começo?', 'O que está atrasado?', 'Planeja minha semana', 'Resumo pro gestor', 'Como estou indo?']
 
 /** Kai: assistente por regras que aprende com você e evolui com o uso. */
@@ -28,9 +28,13 @@ export default function Assistant() {
   const end = useRef<HTMLDivElement>(null)
   const lastMiss = useRef<string | null>(null) // última frase que ela não entendeu
   const taught = data.settings.kai ?? []
+  /** frases que ela aprendeu sozinha (você aprovou a resposta) — pesam menos que as ensinadas */
+  const auto = data.settings.kaiAuto ?? []
+  const stats = data.settings.kaiStats ?? { ok: 0, erro: 0 }
+  const memory = [...taught, ...auto.map(a => ({ ...a, peso: 1 }))]
   const xp = data.settings.kaiXp ?? 0
   const [acc, setAcc] = useState<number | string>('…')
-  useEffect(() => { const t = setTimeout(() => setAcc(brainAccuracy(taught)), 400); return () => clearTimeout(t) }, [taught.length]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const t = setTimeout(() => setAcc(brainAccuracy(memory)), 400); return () => clearTimeout(t) }, [taught.length, auto.length]) // eslint-disable-line react-hooks/exhaustive-deps
   const lv = kaiLevel(xp)
   const achs = achievements(data)
 
@@ -50,14 +54,14 @@ export default function Assistant() {
     if (r.foco) { const t = data.tasks.filter(x => x.status !== 'done').sort((a, b) => ({ alta: 0, media: 1, baixa: 2 }[a.priority] - { alta: 0, media: 1, baixa: 2 }[b.priority]) || (a.due ?? '9').localeCompare(b.due ?? '9'))[0]; if (t) setTimeout(() => startTimer(t.id, 'pomodoro'), 500) }
     if (r.intent === 'reuniao') setTimeout(() => window.dispatchEvent(new CustomEvent('kairotec:meeting', { detail: { title: r.reuniao } })), 600)
     setTyping(true); setMood('think')
-    setTimeout(() => { setTyping(false); setMood(r.naoEntendi ? 'wow' : 'happy'); push({ role: 'assistant', content: r.texto, acoes: r.acoes, sugestoes: r.sugestoes, pergunta }) }, 320)
+    setTimeout(() => { setTyping(false); setMood(r.naoEntendi ? 'wow' : 'happy'); push({ role: 'assistant', content: r.texto, acoes: r.acoes, sugestoes: r.sugestoes, pergunta, intent: r.intent, ml: r.ml }) }, 320)
   }
 
   const ask = (pedido: string) => {
     if (!pedido.trim()) return
     setInput('')
     push({ role: 'user', content: pedido }); play('send')
-    const r = kai(data, pedido, taught)
+    const r = kai(data, pedido, memory)
     if (r.naoEntendi) { lastMiss.current = pedido; return answer(r, pedido) }
     // aprendizado sozinha: você reformulou e agora ela entendeu → liga a frase antiga a esta intenção
     if (lastMiss.current && r.intent && !['oi', 'valeu', 'ajuda'].includes(r.intent)) {
@@ -76,11 +80,28 @@ export default function Assistant() {
     setMsgs(all => all.map((x, i) => i === mi ? { ...x, sugestoes: undefined, content: 'Anotado! 📝 Da próxima vez eu entendo.' } : x))
     answer(runIntent(intent, data, m.pergunta), m.pergunta)
   }
+  /** 👍 / 👎 numa resposta: reforça ou corrige o que ela aprendeu */
+  const vote = (mi: number, bom: boolean) => {
+    const m = msgs[mi]; if (!m.pergunta || !m.intent) return
+    const f = norm(m.pergunta)
+    if (bom) setSettings({ kaiAuto: [{ frase: f, intent: m.intent }, ...auto.filter(a => a.frase !== f)].slice(0, 300), kaiStats: { ...stats, ok: stats.ok + 1 } })
+    else {
+      setSettings({ kaiAuto: auto.filter(a => a.frase !== f), kai: taught.filter(t => t.frase !== f), kaiStats: { ...stats, erro: stats.erro + 1 } })
+      const ranked = INTENTS.filter(i => i.id !== m.intent && !['oi', 'valeu'].includes(i.id)).slice(0, 40)
+      const r = kai({ ...data }, m.pergunta, [])
+      const sug = (r.sugestoes ?? ranked.map(i => ({ id: i.id, label: i.label }))).filter(x => x.id !== m.intent).slice(0, 6)
+      push({ role: 'assistant', content: 'Poxa, desculpa! 🙈 O que você quis dizer? Eu aprendo na hora.', sugestoes: sug, pergunta: m.pergunta })
+      play('boing')
+    }
+    setMsgs(all => all.map((x, i) => i === mi ? { ...x, voto: bom ? 'bom' : 'ruim' } : x))
+  }
   const apply = (mi: number) => {
     const m = msgs[mi]; if (!m.acoes) return
     const chosen = m.acoes.filter((_, i) => checked[`${mi}:${i}`] !== false)
     if (!chosen.length) return
-    replaceAll({ ...applyActions(data, chosen), settings: { ...data.settings, kaiXp: xp + 3 } })
+    // aprendizado sozinha: você aprovou → essa frase vira exemplo de treino dessa intenção
+    const learned = m.pergunta && m.intent && !taught.some(t => t.frase === norm(m.pergunta!)) ? [{ frase: norm(m.pergunta), intent: m.intent }, ...auto.filter(a => a.frase !== norm(m.pergunta!))].slice(0, 300) : auto
+    replaceAll({ ...applyActions(data, chosen), settings: { ...data.settings, kaiXp: xp + 3, kaiAuto: learned, kaiStats: { ...stats, ok: stats.ok + 1 } } })
     if (chosen.some(a => a.tipo === 'lembrete') && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {})
     if (kaiLevel(xp + 3).n > lv.n) toast(`🎉 A Kai subiu para o nível ${lv.n + 1}!`)
     setMsgs(all => all.map((x, i) => i === mi ? { ...x, applied: true } : x))
@@ -104,6 +125,7 @@ export default function Assistant() {
             {m.role === 'assistant' && <span className="ai-av"><KaiFace size={28} mood={m.sugestoes ? 'wow' : 'idle'} level={xp} /></span>}
             <div className="ai-col">
               <div className="ai-bubble">{m.content}</div>
+              {m.role === 'assistant' && m.intent && m.pergunta && !m.voto && <div className="ai-vote"><button onClick={() => vote(mi, true)} title="Acertou">👍</button><button onClick={() => vote(mi, false)} title="Não era isso">👎</button>{m.ml && <small>palpite do modelo 🧠</small>}</div>}
               {!!m.sugestoes?.length && <div className="ai-teach">{m.sugestoes.map(s => <motion.button key={s.id} className="chip" whileTap={{ scale: .95 }} onClick={() => teach(mi, s.id)}>{s.label}</motion.button>)}</div>}
               {!!m.acoes?.length && <div className={`ai-acts ${m.applied ? 'done' : ''}`}>
                 {m.acoes.map((a, i) => <label key={i} className="ai-act"><input type="checkbox" disabled={m.applied} checked={checked[`${mi}:${i}`] !== false} onChange={e => setChecked(c => ({ ...c, [`${mi}:${i}`]: e.target.checked }))} /><span>{describe(data, a)}</span></label>)}
@@ -156,7 +178,7 @@ export default function Assistant() {
         </Card>
         <Card title="Como a Kai aprende" sub="regras + aprendizado de máquina">
           <div className="ai-steps"><p className="muted">Ela reconhece o pedido pelas palavras (“adia”, “cria”, “atrasado”…), entende datas e nomes de tarefas e propõe a ação. Nada muda sem você confirmar.</p>
-            <p className="muted">🧠 Quando nenhuma regra serve, dois <b>modelos de aprendizado de máquina</b> que rodam aqui no aparelho votam juntos: um Naive Bayes com TF-IDF e um k-NN que compara com as frases mais parecidas. Eles entendem sinônimos e erros de digitação, treinam com {brainSize(taught)} frases (as que você ensina valem em dobro) e hoje acertam <b>{acc}%</b> das frases que nunca viram.</p>
+            <p className="muted">🧠 Quando nenhuma regra serve, dois <b>modelos de aprendizado de máquina</b> que rodam aqui no aparelho votam juntos: um Naive Bayes com TF-IDF e um k-NN que compara com as frases mais parecidas. Eles entendem sinônimos e erros de digitação, treinam com {brainSize(taught)} frases (as que você ensina valem em dobro) e hoje acertam <b>{acc}%</b> das frases que nunca viram. Ela também <b>aprende sozinha</b>: cada resposta que você aprova (ou marca 👍) vira exemplo de treino — já são {auto.length}. No uso real ela acertou {stats.ok + stats.erro ? Math.round(stats.ok / (stats.ok + stats.erro) * 100) : 100}% ({stats.ok} 👍 · {stats.erro} 👎).</p>
             <p className="muted">Não entendeu? Escolha uma opção <b>ou só diga de outro jeito</b> — ela liga as duas frases sozinha.</p>
             <details><summary className="muted" style={{ cursor: 'pointer' }}>Tudo o que ela sabe fazer</summary><ul className="muted" style={{ fontSize: 13, paddingLeft: 18 }}>{INTENTS.filter(i => !['oi', 'valeu'].includes(i.id)).map(i => <li key={i.id}>{i.label}: “{i.exemplo}”</li>)}</ul></details>
           </div>

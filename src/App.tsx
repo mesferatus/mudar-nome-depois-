@@ -11,7 +11,7 @@ import { makeBackup } from './lib/backup'
 import { updateWidget } from './lib/widget'
 import { monthlyReport, prevMonthKey, monthKey } from './lib/monthly'
 import { achievements, OUTFITS } from './lib/wellbeing'
-import { season } from './lib/life'
+import { season, weeklyReview } from './lib/life'
 import { play, setSoundOn } from './lib/sound'
 import { requestNote } from './lib/nav'
 import { applyPairCode, pullSync } from './lib/cloudsync'
@@ -201,6 +201,16 @@ function Shell() {
       replaceAll({ ...d, notes, settings: { ...d.settings, ultimoRelatorioMes: key } })
       if (!r.empty) { play('chime'); toast(`📈 ${r.title} pronto em Notas → Relatórios`) }
     }, 6000)
+    return () => clearTimeout(t)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // revisão semanal automática: a partir de sexta, uma vez por semana
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const d = live.current, now = new Date(); if (!d.settings.onboarded || now.getDay() < 5 && now.getDay() !== 0) return
+      const r = weeklyReview(d, now); if (d.settings.ultimaRevisao === r.title) return
+      replaceAll({ ...d, notes: [...d.notes, { id: 'rv' + Date.now(), title: r.title, icon: '🔁', folder: 'Revisões', body: r.body, tags: ['revisao'], updatedAt: now.toISOString() }], settings: { ...d.settings, ultimaRevisao: r.title } })
+      play('chime'); toast(`🔁 Sua revisão da semana está em Notas → Revisões`)
+    }, 9000)
     return () => clearTimeout(t)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   // backup automático: 10 s depois de abrir, uma vez por semana

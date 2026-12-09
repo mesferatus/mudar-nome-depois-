@@ -1262,9 +1262,10 @@ body {
 /* menu lateral sem cabeçalho: Busca + botão Criar na mesma linha */
 .side-top { display: none; }
 @media (min-width: 900px) {
-  .side .side-top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-  .side .side-top .search { flex: 1; min-width: 0; margin: 0; }
-  .side .side-top .brand-new { width: 40px; height: 40px; border-radius: 12px; flex: none; }
+  .side .side-top { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .side .side-top .search { flex: 1; min-width: 0; margin: 0; height: 42px; }
+  .side .side-top .search kbd { display: none; }
+  .side .side-top .brand-new { width: 42px; height: 42px; margin-left: 2px; border-radius: 12px; flex: none; }
   .side { padding-top: 16px; }
   .app.compact .side .side-top { flex-direction: column; }
   .app.compact .side .side-top .brand-new { display: grid; }
@@ -1353,3 +1354,12 @@ body {
 .wb-sp { display: grid; grid-template-columns: minmax(96px, auto) 1fr auto; gap: 10px; align-items: center; font-size: 13px; }
 .wb-glist { margin-top: 10px; display: grid; gap: 2px; font-size: 13px; }
 .input.sm { padding: 4px 8px; font-size: 12.5px; height: auto; }
+
+.ai-vote { display: flex; gap: 4px; align-items: center; margin-top: 6px; opacity: .55; transition: opacity .2s; }
+.ai-msg:hover .ai-vote, .ai-vote:focus-within { opacity: 1; }
+.ai-vote button { border: 0; background: none; cursor: pointer; font-size: 14px; padding: 2px 4px; border-radius: 8px; }
+.ai-vote button:hover { background: var(--accent-soft); transform: scale(1.15); }
+.ai-vote small { font-size: 11px; color: var(--faint); margin-left: 4px; }
+@media (hover: none) { .ai-vote { opacity: .8; } }
+.wb-lim { border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; text-align: right; padding: 0; } .wb-lim small { color: var(--faint); font-size: 11px; }
+.wb-sp.over b { color: var(--bad); }
