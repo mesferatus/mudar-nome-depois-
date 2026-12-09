@@ -5,6 +5,7 @@ import { Btn, Icon, Empty, spring } from '../components/ui'
 import { COVERS, ICONS, coverBg } from '../lib/art'
 import { TEMPLATES } from '../lib/blocks'
 import type { Note } from '../lib/types'
+import { cellValue } from '../lib/dbschema'
 import { Database, PropValue, newDb } from '../components/Database'
 import { download } from '../lib/sync'
 import { takeNote } from '../lib/nav'
@@ -90,6 +91,9 @@ export default function Notes() {
   }
   const newDatabase = (parentId?: string, title = 'Banco de dados') => create({ title, icon: '🗂️', parentId, db: newDb() })
   const duplicate = (n: Note) => { const c = upsertNote({ ...n, id: undefined, title: `${n.title} (cópia)`, pinned: false }); open(c.id); toast('Página duplicada') }
+  const [outline, setOutline] = useState(false)
+  const exportHtml = (n: Note) => { const ed0 = ed.current; const html = ed0?.blocksToFullHTML ? ed0.blocksToFullHTML(ed0.document) : `<pre>${n.body.replace(/</g, '&lt;')}</pre>`
+    Promise.resolve(html).then((h: string) => download(new Blob([`<!doctype html><meta charset="utf-8"><title>${n.title.replace(/</g, '')}</title><style>body{font-family:system-ui,sans-serif;max-width:760px;margin:40px auto;padding:0 16px;line-height:1.6}img{max-width:100%}</style><h1>${n.icon ?? ''} ${n.title.replace(/</g, '&lt;')}</h1>${h}`], { type: 'text/html' }), `${n.title || 'pagina'}.html`)) }
   const exportMd = (n: Note) => { download(new Blob([`# ${n.icon ?? ''} ${n.title}\n\n${n.body}`], { type: 'text/markdown' }), `${n.title || 'pagina'}.md`) }
   const descendants = (id: string): string[] => data.notes.filter(n => n.parentId === id).flatMap(n => [n.id, ...descendants(n.id)])
   const save = (p: Partial<Note>) => note && upsertNote({ id: note.id, ...p, ...(p.body !== undefined ? { tags: tagsOf(p.body) } : {}) })
@@ -199,14 +203,17 @@ export default function Notes() {
                 {picker === 'hist' ? <>
                   <div className="slash-t">Histórico de versões</div>
                   {!note.versions?.length && <div className="muted" style={{ padding: '6px 10px', fontSize: 13 }}>Ainda não há versões antigas. Elas são guardadas a cada 10 min de edição.</div>}
-                  {note.versions?.map((v, i) => <button key={i} title={v.body.slice(0, 200)} onClick={() => { if (!confirm(`Voltar para a versão de ${new Date(v.at).toLocaleString('pt-BR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}? (a atual vira uma versão no histórico)`)) return; upsertNote({ id: note.id, versions: [{ at: note.updatedAt, title: note.title, body: note.body }, ...(note.versions ?? [])].slice(0, 10) }); save({ title: v.title, body: v.body, doc: undefined }); setRev(r => r + 1); setPicker(null); toast('Versão restaurada · Ctrl+Z desfaz') }}>
+                  {note.versions?.map((v, i) => <button key={i} title={v.body.slice(0, 200)} onClick={() => { if (!confirm(`Voltar para a versão de ${new Date(v.at).toLocaleString('pt-BR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}? (a atual vira uma versão no histórico)`)) return; upsertNote({ id: note.id, versions: [{ at: note.updatedAt, title: note.title, body: note.body }, ...(note.versions ?? [])].slice(0, 30) }); save({ title: v.title, body: v.body, doc: undefined }); setRev(r => r + 1); setPicker(null); toast('Versão restaurada · Ctrl+Z desfaz') }}>
                     🕘 {new Date(v.at).toLocaleString('pt-BR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })} <span className="muted" style={{ fontSize: 12 }}>· {v.body.split(/\s+/).filter(Boolean).length} palavras</span></button>)}
                 </> : picker === 'menu' ? <>
                   <button onClick={() => { duplicate(note); setPicker(null) }}>⧉ Duplicar</button>
                   <button onClick={() => setPicker('move')}>↪ Mover para…</button>
                   <button onClick={() => { save({ wide: !note.wide }); setPicker(null) }}>↔ {note.wide ? 'Largura normal' : 'Largura total'}</button>
                   <button onClick={() => setPicker('hist')}>🕘 Histórico de versões {note.versions?.length ? `(${note.versions.length})` : ''}</button>
+                  <button onClick={() => { save({ locked: !note.locked }); setPicker(null); toast(note.locked ? 'Página destravada' : 'Página travada 🔒 — só leitura') }}>{note.locked ? '🔓 Destravar página' : '🔒 Travar página'}</button>
+                  <button onClick={() => { setOutline(o => !o); setPicker(null) }}>☰ {outline ? 'Esconder sumário' : 'Mostrar sumário'}</button>
                   <button onClick={() => { exportMd(note); setPicker(null) }}>⬇ Exportar .md</button>
+                  <button onClick={() => { exportHtml(note); setPicker(null) }}>⬇ Exportar .html</button>
                   <button onClick={() => { setPicker(null); document.documentElement.classList.add('print-note'); setTimeout(() => { window.print(); document.documentElement.classList.remove('print-note') }, 80) }}>🖨 Exportar PDF / imprimir</button>
                   {!note.cover && <button onClick={() => setPicker('cover')}>🖼 Adicionar capa</button>}
                   <button className="danger" onClick={() => { const parent = note.parentId; removeNote(note.id); setPicker(null); setSel(parent ?? data.notes.find(n => n.id !== note.id && !n.parentId && !n.trashed)?.id) }}>🗑 Mover para a lixeira</button>
@@ -236,9 +243,14 @@ export default function Notes() {
           <div className="row" style={{ justifyContent: 'flex-end', marginTop: 8 }}><Btn variant="sm primary" onClick={() => { const ch = kaiOut.acts.filter((_, i) => kaiOut.on[i]); replaceAll(applyActions(data, ch)); toast(`${ch.length} ${ch.length === 1 ? 'item criado' : 'itens criados'} ✨ · Ctrl+Z desfaz`); setKaiOut(null) }}><Icon n="check" s={14} /> Criar selecionados</Btn></div>
         </motion.div>}</AnimatePresence>
         {parentDb && <div className="props">{parentDb.db!.props.map(p => <div key={p.id} className="prop-r"><span className="prop-n">{p.name}</span>
-          <PropValue prop={p} value={note.props?.[p.id]} onChange={v => save({ props: { ...note.props, [p.id]: v } })} onAddOption={name => upsertNote({ id: parentDb.id, db: { ...parentDb.db!, props: parentDb.db!.props.map(x => x.id === p.id ? { ...x, options: [...(x.options ?? []), { name, color: '#c9a7ff' }] } : x) } })} /></div>)}</div>}
+          <PropValue prop={p} value={cellValue(note, p)} onChange={v => save({ props: { ...note.props, [p.id]: v } })} onAddOption={name => upsertNote({ id: parentDb.id, db: { ...parentDb.db!, props: parentDb.db!.props.map(x => x.id === p.id ? { ...x, options: [...(x.options ?? []), { name, color: '#c9a7ff' }] } : x) } })} /></div>)}</div>}
+        {note.locked && <div className="lock-bar">🔒 Página travada — só leitura <button onClick={() => save({ locked: false })}>Destravar</button></div>}
+        {outline && !note.db && (() => { const hs = note.body.split('\n').map(l => /^(#{1,3})\s+(.+)/.exec(l)).filter(Boolean) as RegExpExecArray[]
+          return <nav className="outline"><div className="side-sec" style={{ padding: '0 0 6px' }}>Sumário</div>
+            {hs.length ? hs.map((h, i) => <button key={i} style={{ paddingLeft: (h[1].length - 1) * 14 + 8 }} onClick={() => { const t = h[2].replace(/[*_`]/g, '').trim(); const el = [...document.querySelectorAll('.bn-editor [data-content-type="heading"]')].find(x => x.textContent?.trim() === t); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }}>{h[2].replace(/[*_`]/g, '')}</button>)
+              : <span className="muted" style={{ fontSize: 13 }}>Sem títulos ainda — use / Título.</span>}</nav> })()}
         {note.db ? <Database db={note} open={open} /> :
-          <Suspense fallback={<div className="skel">{[90, 70, 82, 55, 76].map((w, i) => <i key={i} style={{ width: `${w}%` }} />)}</div>}><NotionEditor key={note.id + ':' + rev} onReady={e => { ed.current = e }} onKai={kaiTool} doc={note.doc} body={note.body} onChange={(doc, body) => save({ doc, body })} onLink={link}
+          <Suspense fallback={<div className="skel">{[90, 70, 82, 55, 76].map((w, i) => <i key={i} style={{ width: `${w}%` }} />)}</div>}><NotionEditor key={note.id + ':' + rev + (note.locked ? ':l' : '')} readOnly={note.locked} onReady={e => { ed.current = e }} onKai={kaiTool} doc={note.doc} body={note.body} onChange={(doc, body) => save({ doc, body })} onLink={link}
             page={id => { const p = data.notes.find(n => n.id === id && !n.trashed); return p && { title: p.title, icon: p.icon, open: () => open(p.id) } }}
             renderDb={id => { const db = data.notes.find(n => n.id === id && n.db && !n.trashed); return db ? <div>
               <button className="bdb-t" onClick={() => open(db.id)}>{db.icon} {db.title || 'Banco de dados'} <span className="muted">↗</span></button><Database db={db} open={open} /></div> : null }}

@@ -55,7 +55,8 @@ const readFile = (f: File) => new Promise<string>((ok, bad) => {
 /** Editor de página estilo Notion (BlockNote): arrastar blocos, /comandos, colunas, tabelas, toggles e mais. */
 export type KaiTool = 'resumir' | 'checklist' | 'extrair' | 'tags'
 
-export function NotionEditor({ doc, body, onChange, onLink, renderDb, onCreate, page, onReady, onKai }: {
+export function NotionEditor({ doc, body, onChange, onLink, renderDb, onCreate, page, onReady, onKai, readOnly }: {
+  readOnly?: boolean
   doc?: unknown[]; body: string
   onChange: (doc: unknown[], md: string) => void
   onLink: (title: string) => void
@@ -98,7 +99,7 @@ export function NotionEditor({ doc, body, onChange, onLink, renderDb, onCreate, 
     const href = a?.getAttribute('href') ?? ''
     if (href.startsWith(PAGE_HREF)) { e.preventDefault(); onLink(decodeURIComponent(href.slice(PAGE_HREF.length))) }
   }}>
-    <BlockNoteView editor={editor} theme={isDark ? 'dark' : 'light'} slashMenu={false}
+    <BlockNoteView editor={editor} editable={!readOnly} theme={isDark ? 'dark' : 'light'} slashMenu={false}
       onChange={() => { const d = editor.document as unknown as BnBlock[]; onChange(d, bnToMd(d)) }}>
       <SuggestionMenuController triggerCharacter="/" getItems={async q => filterSuggestionItems(
         combineByGroup(getDefaultReactSlashMenuItems(editor), getMultiColumnSlashMenuItems(editor), custom(editor) as any), q)} />
