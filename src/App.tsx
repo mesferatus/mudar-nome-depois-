@@ -21,6 +21,7 @@ import { play, setSoundOn } from './lib/sound'
 import { morningBrief } from './lib/extras'
 import { speak } from './lib/speech'
 import { Lock } from './components/Lock'
+import { Evening } from './components/Evening'
 import { requestNote } from './lib/nav'
 import { applyPairCode, pullSync } from './lib/cloudsync'
 import { syncOutlook, syncIcsUrl } from './lib/integrations'
@@ -345,6 +346,7 @@ function Shell() {
   const hello = (() => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite' })()
 
   return <div className={`app ${compact ? 'compact' : ''}`}>
+    {!locked && <Evening />}
     <AnimatePresence>{locked && data.settings.pinHash && <Lock hash={data.settings.pinHash} onOpen={() => setLocked(false)} onForget={() => { setSettings({ pinHash: undefined }); setLocked(false) }} />}</AnimatePresence>
     <AnimatePresence>{splash && <motion.div className="splash" exit={{ opacity: 0, transition: { duration: .35 } }} onClick={() => setSplash(false)}>
       <motion.div initial={{ scale: .6, opacity: 0, rotate: -8 }} animate={{ scale: 1, opacity: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 16 }}><Logo size={96} /></motion.div>

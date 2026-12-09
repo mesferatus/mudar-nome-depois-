@@ -1510,3 +1510,17 @@ html, body { overscroll-behavior-y: none; }
   .notes, .nlist, .neditor { overflow: visible; overscroll-behavior: auto; height: auto; }
   .main { overscroll-behavior: auto; }
 }
+.tpl-proj { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 10px 0; }
+.tpl-proj button { display: grid; gap: 2px; justify-items: start; text-align: left; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card-2); color: var(--text); font: inherit; cursor: pointer; }
+.tpl-proj button span { font-size: 22px; } .tpl-proj small { color: var(--muted); }
+.conv-btn { min-width: 44px; font-size: 18px; }
+.conv-btn.on { background: #e0566f; color: #fff; animation: recPulse 1.2s infinite; }
+.conv-bar { display: flex; align-items: center; gap: 10px; padding: 8px 14px; font-size: 14px; border-top: 1px solid var(--line); }
+.conv-bar span:nth-child(2) { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conv-dot { width: 10px; height: 10px; border-radius: 50%; background: #e0566f; animation: recPulse 1.2s infinite; flex: none; }
+.modal.evening { width: min(420px, calc(100vw - 32px)); display: grid; gap: 14px; padding: 20px; }
+.ev-faces { display: flex; justify-content: space-between; }
+.ev-faces button { font-size: 30px; width: 56px; height: 56px; border-radius: 16px; border: 2px solid transparent; background: var(--card-2); cursor: pointer; }
+.ev-faces button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--card-2)); }
+.ev-task { display: flex; gap: 8px; align-items: center; padding: 6px 0; font-size: 14px; }
+.ev-task span { flex: 1; }

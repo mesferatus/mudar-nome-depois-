@@ -1,6 +1,6 @@
 export type Status = 'todo' | 'doing' | 'review' | 'done'
 export type Priority = 'baixa' | 'media' | 'alta'
-export type Repeat = 'diaria' | 'semanal' | 'mensal'
+export type Repeat = 'diaria' | 'semanal' | 'quinzenal' | 'mensal' | 'mensal_semana'
 
 export interface Milestone { id: string; title: string; date?: string; done?: boolean }
 export interface FileLink { id: string; name: string; url: string; kind: 'pasta' | 'arquivo' | 'link' }
@@ -14,6 +14,10 @@ export interface Task {
   timeLog?: { start: string; end: string }[]
   /** lista compartilhada ao vivo (id do Gist) */
   shareId?: string
+  /** só começa quando estas terminarem */
+  dependeDe?: string[]
+  /** quantas vezes o prazo foi empurrado para frente */
+  adiamentos?: number
 }
 export interface CalEvent {
   id: string; title: string; date: string; start: string; end: string
@@ -44,7 +48,7 @@ export type FilterOp = 'tem' | 'nao_tem' | 'igual' | 'diferente' | 'vazio' | 'pr
 export interface DbFilter { prop: string; op: FilterOp; value?: string }
 export type Calc = 'contar' | 'soma' | 'media' | 'min' | 'max' | 'preenchidos' | 'vazios' | 'marcados'
 export interface DbSchema { props: Prop[]; view: DbView; sort?: { prop: string; dir: 1 | -1 }; filters?: DbFilter[]; groupBy?: string; calc?: Record<string, Calc>; hidden?: string[] }
-export interface Settings { theme: string; userName: string; weekStart: 0 | 1; autoExcel: boolean; autoCloud: boolean; onboarded?: boolean; reminders?: boolean; outlookAuto?: boolean; icsUrl?: string; lastOutlookSync?: string; kai?: { frase: string; intent: string }[]; kaiXp?: number; sounds?: boolean; kaiDismissed?: string[]; kaiOutfit?: string; diasDeUso?: string[]; ultimoRelatorioMes?: string; ultimaRevisao?: string; tourKai?: boolean; kaiAuto?: { frase: string; intent: string }[]; kaiStats?: { ok: number; erro: number }; limites?: Record<string, number>; kaiVoz?: 'off' | 'navegador' | 'elevenlabs'; kaiVozId?: string; kaiHist?: { d: string; a: number }[]; msOutlook?: boolean; msExcel?: boolean; listas?: string[]; googleIcs?: string; temaAuto?: { dia: string; noite: string; de?: number; ate?: number }; briefDia?: string; briefVoz?: boolean; pausaMin?: number; pinHash?: string; ultimoBackup?: string }
+export interface Settings { theme: string; userName: string; weekStart: 0 | 1; autoExcel: boolean; autoCloud: boolean; onboarded?: boolean; reminders?: boolean; outlookAuto?: boolean; icsUrl?: string; lastOutlookSync?: string; kai?: { frase: string; intent: string }[]; kaiXp?: number; sounds?: boolean; kaiDismissed?: string[]; kaiOutfit?: string; diasDeUso?: string[]; ultimoRelatorioMes?: string; ultimaRevisao?: string; tourKai?: boolean; kaiAuto?: { frase: string; intent: string }[]; kaiStats?: { ok: number; erro: number }; limites?: Record<string, number>; kaiVoz?: 'off' | 'navegador' | 'elevenlabs'; kaiVozId?: string; kaiHist?: { d: string; a: number }[]; msOutlook?: boolean; msExcel?: boolean; listas?: string[]; googleIcs?: string; temaAuto?: { dia: string; noite: string; de?: number; ate?: number }; briefDia?: string; briefVoz?: boolean; pausaMin?: number; pinHash?: string; ultimoBackup?: string; kaiEstilo?: 'curto' | 'normal' | 'detalhado'; noiteDia?: string; conquistas?: string[]; sincSenha?: boolean }
 
 export interface Data {
   version: 1
@@ -66,6 +70,8 @@ export interface Data {
   apagados?: { id: string; at: string }[]
   /** indicadores próprios (OTIF, lead time…) com histórico */
   kpis?: Kpi[]
+  /** lixeira de tarefas e eventos (30 dias) */
+  lixeira?: { kind: 'task' | 'event'; item: Task | CalEvent; at: string }[]
 }
 export interface Kpi { id: string; nome: string; unidade?: string; meta?: number; maiorMelhor?: boolean; pontos: { date: string; v: number }[] }
 export interface Gasto { id: string; valor: number; desc: string; cat: string; date: string }
@@ -74,4 +80,4 @@ export interface Meta { id: string; title: string; icon: string; due?: string; p
 export const STATUS_LABEL: Record<Status, string> = { todo: 'A fazer', doing: 'Em andamento', review: 'Revisão', done: 'Concluído' }
 export const PRIORITY_LABEL: Record<Priority, string> = { baixa: 'Baixa', media: 'Média', alta: 'Alta' }
 
-export const REPEAT_LABEL: Record<Repeat, string> = { diaria: 'Todo dia', semanal: 'Toda semana', mensal: 'Todo mês' }
+export const REPEAT_LABEL: Record<Repeat, string> = { diaria: 'Todo dia', semanal: 'Toda semana', quinzenal: 'A cada 15 dias', mensal: 'Todo mês', mensal_semana: 'Mesmo dia da semana no mês' }

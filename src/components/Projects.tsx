@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { useStore } from '../lib/store'
+import { useStore, uid } from '../lib/store'
+import { applyTemplate, PROJ_TEMPLATES, type ProjTemplate } from '../lib/more'
 import { useEditors } from './editors'
 import { Btn, DoneToggle, Empty, Icon, spring } from './ui'
 import { fmt, today } from '../lib/date'
@@ -21,11 +22,15 @@ export async function openLink(url: string, toast: (m: string) => void) {
 
 /** Gestão de entregas por projeto (ideia do OpenProject, bem mais simples): marcos, pastas/arquivos e entregas. */
 export function Projects({ filter }: { filter?: string }) {
-  const { data, upsertProject, upsertTask, toast } = useStore()
+  const { data, upsertProject, upsertTask, toast, replaceAll } = useStore()
+  const [tpl, setTpl] = useState(false)
+  const fromTpl = (t: ProjTemplate) => { replaceAll(applyTemplate(data, t, today(), uid)); setTpl(false); toast(`${t.icon} Projeto “${t.name}” criado com ${t.tasks.length} tarefas encadeadas`) }
+  const tplMenu = tpl && <div className="tpl-proj">{PROJ_TEMPLATES.map(t => <button key={t.id} onClick={() => fromTpl(t)}><span>{t.icon}</span><b>{t.name}</b><small>{t.tasks.length} tarefas</small></button>)}</div>
   const { editTask } = useEditors()
   const [open, setOpen] = useState<string | null>(data.projects[0]?.id ?? null)
   const list = data.projects.filter(p => !filter || filter === 'all' || p.id === filter)
-  if (!data.projects.length) return <Empty icon="board" text="Crie um projeto para organizar entregas, marcos e pastas" action="Projeto" onAction={() => upsertProject({ name: 'Novo projeto', color: '#5b8def' })} />
+  if (!data.projects.length) return <div><Empty icon="board" text="Crie um projeto para organizar entregas, marcos e pastas" action="Projeto" onAction={() => upsertProject({ name: 'Novo projeto', color: '#5b8def' })} />
+    <div style={{ textAlign: 'center' }}><Btn variant="sm ghost" onClick={() => setTpl(v => !v)}>✨ Começar de um modelo</Btn></div>{tplMenu}</div>
 
   return <div className="prj">
     {list.map((p, i) => {
@@ -86,6 +91,7 @@ export function Projects({ filter }: { filter?: string }) {
       </motion.div>
     })}
     <Btn variant="sm ghost" onClick={() => { const n = upsertProject({ name: 'Novo projeto', color: ['#5b8def', '#e0a458', '#6fbf8e', '#c97b9b', '#9b7fd1'][data.projects.length % 5] }); setOpen(n.id) }}><Icon n="plus" s={14} /> Novo projeto</Btn>
+    <Btn variant="sm ghost" onClick={() => setTpl(v => !v)}>✨ Modelo</Btn>{tplMenu}
   </div>
 }
 
