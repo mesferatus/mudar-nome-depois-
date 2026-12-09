@@ -86,3 +86,16 @@ describe('Kai percebe rotinas', () => {
     expect(routineHints(dd, [h[0].key])).toHaveLength(0)
   })
 })
+
+describe('lembretes da Kai', () => {
+  it('entende horário, dia e tempo relativo', async () => {
+    const { kai, reminderFrom } = await import('../lib/kai')
+    const a = kai(d, 'me lembra de ligar pro fornecedor às 15h', [], now).acoes[0]
+    expect(a).toMatchObject({ tipo: 'lembrete', texto: 'Ligar pro fornecedor' })
+    expect(new Date((a as { at: string }).at).getHours()).toBe(15)
+    const r = reminderFrom(d, 'me avisa em 30 minutos de tomar água', now)
+    expect(r.texto).toBe('Tomar água'); expect(new Date(r.at).getTime() - now.getTime()).toBe(30 * 60000)
+    const t = reminderFrom(d, 'me lembra de mandar o relatório amanhã 9h', now)
+    expect(t.texto).toBe('Mandar o relatório'); expect(t.quando).toBe('amanhã às 09:00')
+  })
+})

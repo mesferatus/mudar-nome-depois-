@@ -51,6 +51,7 @@ export default function Board() {
     <div className="head"><div><h1>Entregas</h1><p>Arraste entre colunas · ou pelo teclado: Tab seleciona, ← → move, Espaço conclui</p></div><div className="sp" />
       <input className="input" placeholder="Filtrar…" value={q} onChange={e => setQ(e.target.value)} style={{ width: 180 }} />
       <select className="input" value={pf} onChange={e => setPf(e.target.value)} style={{ width: 170 }}><option value="all">Todos os projetos</option>{data.projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+      <button className="btn icon" title="Importar planilha (Excel/CSV/Power BI)" aria-label="Importar planilha" onClick={() => window.dispatchEvent(new Event('kairotec:import'))}>📥</button>
       <Seg value={view} onChange={setView} options={[{ v: 'quadro', l: 'Quadro' }, { v: 'lista', l: 'Lista' }, { v: 'projetos', l: 'Projetos' }]} />
       </div>
 

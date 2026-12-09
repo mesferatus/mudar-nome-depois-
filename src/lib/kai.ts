@@ -72,6 +72,29 @@ const priorities = (d: Data, now: Date) => [...open(d)].sort((a, b) => {
 })
 
 const clean = (s: string) => s.replace(/[?.,;]/g, ' ')
+/** "me lembra de X às 15h / amanhã 9h / em 30 min / daqui 2 horas" → texto + horário. */
+export function reminderFrom(d: Data, text: string, now = new Date()) {
+  let t = text.replace(/^\s*(kai,?\s*)?(me\s+lembr\w*|lembre-me|me\s+avis\w*|me\s+notific\w*|lembrete:?|cria(r)?\s+(um\s+)?lembrete)\s*(de|para|pra|que|:)?\s*/i, '')
+  let at: Date | undefined
+  const rel = t.match(/\b(?:em|daqui(?: a)?)\s+(\d+|uma?|meia)\s*(min\w*|h\w*|hora\w*)\b/i)
+  if (rel) {
+    const k = rel[1] === 'meia' ? .5 : /^uma?$/i.test(rel[1]) ? 1 : +rel[1]
+    at = new Date(now.getTime() + (/^min/i.test(rel[2]) ? k : k * 60) * 60000); t = t.replace(rel[0], ' ')
+  } else if (/\bdaqui a pouco\b/i.test(t)) { at = new Date(now.getTime() + 15 * 60000); t = t.replace(/\bdaqui a pouco\b/i, ' ') }
+  else {
+    const p = parseQuick(clean(t), d.projects, now)
+    if (p.date || p.start) {
+      const [h, m] = (p.start ?? '09:00').split(':').map(Number), x = new Date((p.date ?? iso(now)) + 'T00:00'); x.setHours(h, m, 0, 0)
+      if (x <= now && !p.date) x.setDate(x.getDate() + 1)
+      at = x; t = p.title
+    }
+  }
+  if (!at) at = new Date(now.getTime() + 60 * 60000)
+  const texto = t.replace(/\s+(às|as|a)\s*$/i, '').replace(/\s+/g, ' ').trim().replace(/^(de|para|pra|que)\s+/i, '')
+  const hm = at.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), ds = iso(at)
+  const quando = ds === iso(now) ? `hoje às ${hm}` : ds === iso(addDays(now, 1)) ? `amanhã às ${hm}` : `${WD[at.getDay()].toLowerCase()}, ${fmt(ds)} às ${hm}`
+  return { texto: texto.charAt(0).toUpperCase() + texto.slice(1), at: at.toISOString(), quando }
+}
 const nextWorkday = (x: Date) => { let y = addDays(x, 1); while (y.getDay() === 0 || y.getDay() === 6) y = addDays(y, 1); return y }
 
 type Ctx = { d: Data; text: string; n: string; now: Date }
@@ -152,6 +175,12 @@ export const INTENTS: Intent[] = [
       const hits = d.notes.filter(n => !n.trashed && q.some(w => norm(n.title + ' ' + n.body).includes(w))).slice(0, 6)
       return { acoes: [], texto: hits.length ? `Achei nas notas:\n${list(hits.map(n => `${n.icon ?? '📄'} ${n.title}`), '')}` : `Não achei nada sobre “${q.join(' ')}” nas notas.` }
     } },
+  { id: 'lembrete', label: 'Criar um lembrete', exemplo: 'me lembra de ligar pro fornecedor às 15h', peso: 3, regras: [/\b(me lembr\w*|lembre-me|me avis\w*|lembrete|me notific\w*)\b/],
+    run: ({ d, text, now }) => {
+      const r = reminderFrom(d, text, now)
+      if (!r.texto) return { acoes: [], texto: 'Claro! Do que eu te lembro, e quando? Ex.: “me lembra de ligar pro fornecedor às 15h”.' }
+      return { acoes: [{ tipo: 'lembrete', texto: r.texto, at: r.at }], texto: `Combinado! Te aviso ${r.quando} 🔔` }
+    } },
   { id: 'recibo', label: 'Imprimir o recibo do dia', exemplo: 'imprime meu dia', peso: 2, regras: [/\b(imprime|imprimir|imprima|recibo|maquina de escrever|resumo do dia)\b/],
     run: () => ({ acoes: [], recibo: true, texto: 'Ligando a impressorinha… 🧾✨' }) },
   { id: 'tema', label: 'Trocar o tema', exemplo: 'muda o tema para morango', regras: [/\b(tema|cor do app|visual)\b/],
@@ -179,6 +208,7 @@ const TREINO: Record<string, string[]> = {
   resumo: ['faz um resumo pro gestor', 'status da semana', 'relatorio pro chefe', 'report pro teams'],
   planejar: ['planeja minha semana', 'organiza meu dia', 'distribui as tarefas', 'cria blocos de foco'],
   buscar: ['procura nas notas', 'onde anotei', 'acha a nota', 'busca sobre estoque'],
+  lembrete: ['me lembra de ligar', 'me avisa daqui a pouco', 'lembrete pra amanha', 'me lembra em 30 minutos', 'nao me deixa esquecer'],
   recibo: ['imprime meu dia', 'quero o recibo', 'imprime o resumo', 'maquina de escrever'],
   tema: ['muda o tema', 'troca a cor', 'quero outro visual', 'tema morango'],
 }

@@ -1,17 +1,19 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import { StoreProvider, useStore } from './lib/store'
 import { EditorsProvider, useEditors } from './components/editors'
 import { Icon, spring } from './components/ui'
 import { Logo } from './components/Logo'
 import { KaiBuddy } from './components/Kai'
+import { ImportSheet } from './components/ImportSheet'
+import { makeBackup } from './lib/backup'
 import { play, setSoundOn } from './lib/sound'
 import { requestNote } from './lib/nav'
 import { applyPairCode, pullSync } from './lib/cloudsync'
 import { syncOutlook, syncIcsUrl } from './lib/integrations'
 import { Onboarding } from './components/Onboarding'
 import { FocusTimer } from './components/FocusTimer'
-import { useReminders } from './lib/reminders'
+import { useReminders, useKaiReminders } from './lib/reminders'
 import Dashboard from './views/Dashboard'
 import Calendar from './views/Calendar'
 import Board from './views/Board'
@@ -43,6 +45,7 @@ function Palette({ open, close, go }: { open: boolean; close: () => void; go: (v
       { l: 'Nova tarefa', h: 'ação', run: () => quick({ kind: 'task' }) },
       { l: 'Novo evento', h: 'ação', run: () => quick({ kind: 'event' }) },
       { l: 'Nova nota', h: 'ação', run: () => quick({ kind: 'note' }) },
+      { l: 'Importar planilha (Excel / CSV / Power BI)', h: 'ação', run: () => window.dispatchEvent(new Event('kairotec:import')) },
       { l: 'Recolher / expandir o menu', h: 'Ctrl+B', run: () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', ctrlKey: true })) },
       { l: 'Próxima aba', h: ']', run: () => window.dispatchEvent(new KeyboardEvent('keydown', { key: ']' })) },
       { l: 'Aba anterior', h: '[', run: () => window.dispatchEvent(new KeyboardEvent('keydown', { key: '[' })) },
@@ -150,6 +153,16 @@ function Shell() {
   const overdue = data.tasks.filter(t => t.status !== 'done' && t.due && t.due < new Date().toISOString().slice(0, 10)).length
   const [more, setMore] = useState(false)
   useEffect(() => { setSoundOn(data.settings.sounds !== false) }, [data.settings.sounds])
+  // lembretes da Kai: avisa na hora (tela + som + notificação) e marca como feito
+  const fireReminder = useCallback((l: NonNullable<typeof data.lembretes>[number]) => {
+    const d = live.current
+    replaceAll({ ...d, lembretes: (d.lembretes ?? []).map(x => x.id === l.id ? { ...x, done: true } : x) })
+    play('ding'); navigator.vibrate?.([40, 80, 40]); toast(`🔔 Kai: ${l.texto}`)
+    try { if ('Notification' in window && Notification.permission === 'granted') new Notification('🔔 Kai lembrando', { body: l.texto, icon: '/icon-192.png', tag: l.id }) } catch { /* ignore */ }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useKaiReminders(data, fireReminder)
+  // backup automático: 10 s depois de abrir, uma vez por semana
+  useEffect(() => { const t = setTimeout(() => { makeBackup(live.current).then(b => { if (b) toast('💾 Backup da semana guardado') }).catch(() => {}) }, 10000); return () => clearTimeout(t) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   // festa: concluiu tudo o que vencia hoje → confete
   const [party, setParty] = useState(0)
   const todayKey = new Date().toISOString().slice(0, 10)
@@ -208,6 +221,7 @@ function Shell() {
         {(data.settings.userName || 'K').trim()[0].toUpperCase()}</motion.button>
     </header>
     {view !== 'assistente' && <div className="kai-float"><KaiBuddy size={50} mood={kaiMood.mood} level={data.settings.kaiXp ?? 0} onTap={() => setView('assistente')} /><span className="kai-tip"><span><b>Kai</b> · {kaiMood.tip}</span><small><i className="dot" style={{ background: sync.status === 'error' ? 'var(--bad)' : sync.cloudName || sync.excelName ? 'var(--ok)' : 'var(--faint)' }} />{sync.status === 'error' ? 'Erro ao sincronizar' : sync.cloudName || sync.excelName ? (sync.lastSaved ? `Sincronizado ${sync.lastSaved}` : 'Conectado') : window.kairotecDesktop ? 'Só neste computador' : 'Só neste navegador'}</small></span></div>}
+    <ImportSheet />
     <AnimatePresence>{party > 0 && <Confetti key={party} done={() => setParty(0)} />}</AnimatePresence>
     <AnimatePresence>{more && <motion.div className="sheet-bg" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMore(false)}>
       <motion.div className="sheet" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 380, damping: 34 }}

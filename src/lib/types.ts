@@ -43,6 +43,8 @@ export interface Data {
   settings: Settings
   updatedAt: string
   timer?: { taskId: string; start: string; mode: 'livre' | 'pomodoro' }
+  /** lembretes pedidos à Kai ('me lembra de… às 15h') */
+  lembretes?: { id: string; texto: string; at: string; done?: boolean }[]
 }
 
 export const STATUS_LABEL: Record<Status, string> = { todo: 'A fazer', doing: 'Em andamento', review: 'Revisão', done: 'Concluído' }

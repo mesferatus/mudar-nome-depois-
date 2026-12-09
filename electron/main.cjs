@@ -89,6 +89,20 @@ ipcMain.handle('kairotec:open', async (_e, target) => {
   return err ? { ok: false, error: err } : { ok: true }
 })
 
+// Backup automático: Documentos\Kairotec\Backups (guarda os 12 mais recentes)
+ipcMain.handle('kairotec:backup', async (_e, json) => {
+  try {
+    if (typeof json !== 'string' || json.length > 50e6) return { ok: false }
+    const dir = path.join(app.getPath('documents'), 'Kairotec', 'Backups'); fs.mkdirSync(dir, { recursive: true })
+    const name = `kairotec-backup-${new Date().toISOString().slice(0, 10)}.json`
+    fs.writeFileSync(path.join(dir, name), json)
+    const old = fs.readdirSync(dir).filter(f => /^kairotec-backup-.*\.json$/.test(f)).sort().reverse().slice(12)
+    old.forEach(f => { try { fs.unlinkSync(path.join(dir, f)) } catch { /* ignore */ } })
+    return { ok: true, dir }
+  } catch (e) { return { ok: false, error: String(e.message || e) } }
+})
+ipcMain.handle('kairotec:backup-dir', () => shell.openPath(path.join(app.getPath('documents'), 'Kairotec', 'Backups')))
+
 ipcMain.handle('kairotec:prefs', (_e, p) => {
   if (p) {
     writePrefs(p)

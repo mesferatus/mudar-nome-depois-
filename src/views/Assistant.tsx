@@ -9,7 +9,7 @@ import { KaiFace, kaiLevel, KAI_LEVELS, type Mood } from '../components/Kai'
 import { brainSize, routineHints, INTENTS, kai, norm, runIntent, type KaiReply } from '../lib/kai'
 
 type Msg = { role: 'user' | 'assistant'; content: string; acoes?: Action[]; applied?: boolean; sugestoes?: KaiReply['sugestoes']; pergunta?: string }
-const CHIPS = ['O que tenho hoje?', 'Por onde eu começo?', 'O que está atrasado?', 'Planeja minha semana', 'Resumo pro gestor', 'Como estou indo?']
+const CHIPS = ['Me lembra de beber água em 1 hora', 'O que tenho hoje?', 'Por onde eu começo?', 'O que está atrasado?', 'Planeja minha semana', 'Resumo pro gestor', 'Como estou indo?']
 
 /** Kai: assistente por regras que aprende com você e evolui com o uso. */
 export default function Assistant() {
@@ -74,6 +74,7 @@ export default function Assistant() {
     const chosen = m.acoes.filter((_, i) => checked[`${mi}:${i}`] !== false)
     if (!chosen.length) return
     replaceAll({ ...applyActions(data, chosen), settings: { ...data.settings, kaiXp: xp + 3 } })
+    if (chosen.some(a => a.tipo === 'lembrete') && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {})
     if (kaiLevel(xp + 3).n > lv.n) toast(`🎉 A Kai subiu para o nível ${lv.n + 1}!`)
     setMsgs(all => all.map((x, i) => i === mi ? { ...x, applied: true } : x))
     setMood('happy'); navigator.vibrate?.(15)
@@ -113,6 +114,11 @@ export default function Assistant() {
       </div>
 
       <div className="ai-side">
+        {(data.lembretes ?? []).some(l => !l.done) && <Card title="🔔 Próximos lembretes" sub={`${(data.lembretes ?? []).filter(l => !l.done).length}`}>
+          <div className="ai-learned">{[...(data.lembretes ?? [])].filter(l => !l.done).sort((a, b) => a.at.localeCompare(b.at)).map(l => <div key={l.id} className="list-row">
+            <span style={{ flex: 1 }}>{l.texto}<br /><small className="muted">{new Date(l.at).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</small></span>
+            <button className="btn ghost icon sm" title="Cancelar lembrete" onClick={() => replaceAll({ ...data, lembretes: (data.lembretes ?? []).filter(x => x.id !== l.id) })}><Icon n="x" s={14} /></button></div>)}</div>
+        </Card>}
         {hints.length > 0 && <Card title="A Kai percebeu 💡" sub="rotinas">
           <div className="kai-hints">{hints.map(h => <motion.div key={h.key} className="kai-hint" layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
             <span>Toda <b>{WDN[h.weekday]}</b> você faz <b>“{h.title}”</b> ({h.count}x). Quer que vire tarefa que se repete sozinha?</span>

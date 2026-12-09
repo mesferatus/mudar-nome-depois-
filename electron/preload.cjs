@@ -7,6 +7,8 @@ contextBridge.exposeInMainWorld('kairotecDesktop', {
   prefs: p => ipcRenderer.invoke('kairotec:prefs', p),
   outlook: () => ipcRenderer.invoke('kairotec:outlook'),
   fetch: req => ipcRenderer.invoke('kairotec:fetch', req),
+  backup: json => ipcRenderer.invoke('kairotec:backup', json),
+  backupDir: () => ipcRenderer.invoke('kairotec:backup-dir'),
   open: target => ipcRenderer.invoke('kairotec:open', target),
   pathOf: file => { try { return webUtils.getPathForFile(file) } catch { return '' } },
 })
