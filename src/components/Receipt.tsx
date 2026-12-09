@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useStore } from '../lib/store'
 import { eventsOn } from '../lib/recur'
@@ -94,8 +94,11 @@ export function Receipt({ open, close }: { open: boolean; close: () => void }) {
     return () => clearTimeout(t)
   }, [printing, shown, lines])
   const start = () => { setShown(0); setPrinting(true) }
+  // o papel sai e a tela acompanha sozinha — não precisa arrastar
+  const over = useRef<HTMLDivElement>(null)
+  useEffect(() => { const o = over.current; if (o && printing) o.scrollTo({ top: o.scrollHeight, behavior: 'smooth' }) }, [shown, printing])
 
-  return <AnimatePresence>{open && <motion.div className="overlay rc-over" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={close}>
+  return <AnimatePresence>{open && <motion.div ref={over} className="overlay rc-over" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={close}>
     <motion.div className="rc" onMouseDown={e => e.stopPropagation()} initial={{ y: 40, scale: .96 }} animate={{ y: 0, scale: 1 }} exit={{ y: 30, opacity: 0 }} transition={{ type: 'spring', stiffness: 300, damping: 26 }}>
       <button className="btn ghost icon rc-x" onClick={close} aria-label="Fechar"><Icon n="x" /></button>
       <div className="rc-printer">
