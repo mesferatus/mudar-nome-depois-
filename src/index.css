@@ -997,7 +997,14 @@ body {
 .kai-buddy { position: relative; z-index: 60; flex: none; border: 0; padding: 0; background: none; cursor: grab; touch-action: none; display: grid; place-items: center; filter: drop-shadow(0 6px 12px color-mix(in srgb, var(--kai-body) 35%, transparent)); }
 .kai-buddy.drag { cursor: grabbing; z-index: 300; }
 .kai-bob { display: grid; }
-.kai-rocket { position: absolute; left: 50%; top: 88%; transform-origin: top center; margin-left: -11%; pointer-events: none; }
+.kai-rocket { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); z-index: -1; pointer-events: none; display: grid; justify-items: center; }
+.kai-fx { position: fixed; inset: 0; pointer-events: none; z-index: 400; overflow: hidden; }
+.kai-p { position: absolute; display: grid; place-items: center; font-size: 13px; line-height: 1; }
+.kai-p.smoke { width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, color-mix(in srgb, var(--muted) 45%, #fff)); }
+.kai-p.star { color: var(--kai-star, #ffd36b); font-size: 15px; text-shadow: 0 0 6px color-mix(in srgb, var(--kai-star, #ffd36b) 70%, transparent); }
+.kai-p.heart { font-size: 16px; }
+.kai-zz { position: absolute; right: -4px; top: -6px; font: 700 13px/1 var(--font, inherit); color: var(--muted); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .kai-fx { display: none; } }
 .side-kai { display: none; }
 @media (min-width: 900px) {
   .side .side-kai { display: flex; align-items: center; gap: 10px; margin-top: auto; padding: 10px 8px 4px; }
@@ -1295,7 +1302,7 @@ body {
 .imp-sum ul { margin: 6px 0 0; padding-left: 18px; }
 .bk { display: grid; gap: 6px; padding-bottom: 12px; margin-bottom: 8px; border-bottom: 1px dashed var(--line); }
 /* ---------- Bem-estar ---------- */
-.wb { display: grid; gap: 14px; max-width: 900px; width: 100%; margin: 0 auto; overflow: auto; min-height: 0; padding-bottom: 110px; align-content: start; }
+.wb { display: grid; gap: 14px; max-width: 900px; width: 100%; margin: 0 auto; overflow: auto; min-height: 0; padding-bottom: 110px; align-content: start; grid-auto-rows: max-content; }
 .wb .card { min-height: max-content; }
 .wb-moods { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 .wb-mood { display: grid; justify-items: center; gap: 2px; padding: 12px 4px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; font: inherit; }
@@ -1336,3 +1343,13 @@ body {
   .ai-side > .card { flex: none; min-height: max-content; }
   .ai-side .card-b { overflow: visible; flex: none; }
 }
+
+/* metas e gastos */
+.wb-goals { display: grid; gap: 12px; }
+.wb-goal { display: grid; gap: 6px; padding: 10px 12px; border-radius: 14px; background: var(--card-2, var(--panel)); }
+.wb-bar { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.wb-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 60%, #fff)); }
+.wb-spend { display: grid; gap: 8px; margin-top: 12px; }
+.wb-sp { display: grid; grid-template-columns: minmax(96px, auto) 1fr auto; gap: 10px; align-items: center; font-size: 13px; }
+.wb-glist { margin-top: 10px; display: grid; gap: 2px; font-size: 13px; }
+.input.sm { padding: 4px 8px; font-size: 12.5px; height: auto; }

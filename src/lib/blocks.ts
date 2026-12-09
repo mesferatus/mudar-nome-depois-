@@ -106,5 +106,10 @@ export const TEMPLATES: { id: string; name: string; icon: string; cover?: string
   { id: 'projeto', name: 'Projeto', icon: '🎯', cover: 'jardim', body: '> 🎯 Objetivo do projeto em uma frase\n## Escopo\n- \n## Entregas\n- [ ] \n## Riscos\n- \n## Links\n- ' },
   { id: 'diario', name: 'Diário', icon: '🌸', cover: 'coracoes', body: '## Como estou hoje\n\n## 3 prioridades\n1. \n2. \n3. \n## Gratidão\n- ' },
   { id: 'bi', name: 'Especificação de BI', icon: '📊', cover: 'cafe', body: '> 📊 Pergunta de negócio que o painel responde\n## Fontes de dados\n- \n## Medidas (DAX)\n```\nMedida = \n```\n## Visuais\n- \n## Validação\n- [ ] Conferir números com a área' },
+  { id: 'semana', name: 'Revisão semanal', icon: '🔁', cover: 'nuvens', body: '## ✅ O que deu certo\n- \n## 🧱 O que travou\n- \n## ➡️ Próxima semana\n- [ ] \n## 🌱 Uma coisa para melhorar\n- ' },
+  { id: 'viagem', name: 'Checklist de viagem', icon: '🧳', cover: 'jardim', body: '> ✈️ Destino, datas e reservas\n## Documentos\n- [ ] RG / passaporte\n- [ ] Passagens\n- [ ] Reserva\n## Mala\n- [ ] Roupas\n- [ ] Carregador\n- [ ] Remédios\n## Antes de sair\n- [ ] Desligar o gás\n- [ ] Regar as plantas' },
+  { id: 'okr', name: 'Metas do trimestre', icon: '🚀', cover: 'estrelas', body: '> 🎯 Objetivo inspirador em uma frase\n## Resultados-chave\n- [ ] KR1: \n- [ ] KR2: \n- [ ] KR3: \n## Iniciativas\n- \n## Check-in mensal\n- ' },
+  { id: 'compras', name: 'Lista de compras', icon: '🛒', cover: 'coracoes', body: '## Mercado\n- [ ] \n## Farmácia\n- [ ] \n## Casa\n- [ ] ' },
+  { id: 'incidente', name: 'Análise de problema (5 porquês)', icon: '🔎', cover: 'cafe', body: '> ⚠️ O que aconteceu, quando e qual o impacto\n## 5 porquês\n1. Por quê? \n2. Por quê? \n3. Por quê? \n4. Por quê? \n5. Por quê? \n## Causa raiz\n\n## Plano de ação\n- [ ] ' },
   { id: 'estudo', name: 'Estudos', icon: '📚', cover: 'estrelas', body: '## O que aprendi\n\n<details><summary>Exemplo</summary>\n\n</details>\n## Dúvidas\n- [ ] ' },
 ]

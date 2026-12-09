@@ -7,14 +7,15 @@ import { applyActions, describe, type Action } from '../lib/ai'
 import { Receipt } from '../components/Receipt'
 import { KaiFace, kaiLevel, KAI_LEVELS, OutfitPreview, type Mood } from '../components/Kai'
 import { achievements, OUTFITS } from '../lib/wellbeing'
-import { brainSize, routineHints, INTENTS, kai, norm, runIntent, type KaiReply } from '../lib/kai'
+import { season } from '../lib/life'
+import { brainAccuracy, brainSize, routineHints, INTENTS, kai, norm, runIntent, type KaiReply } from '../lib/kai'
 
 type Msg = { role: 'user' | 'assistant'; content: string; acoes?: Action[]; applied?: boolean; sugestoes?: KaiReply['sugestoes']; pergunta?: string }
 const CHIPS = ['Me lembra de beber água em 1 hora', 'O que tenho hoje?', 'Por onde eu começo?', 'O que está atrasado?', 'Planeja minha semana', 'Resumo pro gestor', 'Como estou indo?']
 
 /** Kai: assistente por regras que aprende com você e evolui com o uso. */
 export default function Assistant() {
-  const { data, replaceAll, setSettings, toast, upsertTask } = useStore()
+  const { data, replaceAll, setSettings, toast, upsertTask, startTimer } = useStore()
   const hints = routineHints(data, data.settings.kaiDismissed ?? [])
   const WDN = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
   const nextWd = (wd: number) => { const x = new Date(); x.setDate(x.getDate() + (((wd - x.getDay()) + 7) % 7 || 7)); return x.toISOString().slice(0, 10) }
@@ -28,6 +29,8 @@ export default function Assistant() {
   const lastMiss = useRef<string | null>(null) // última frase que ela não entendeu
   const taught = data.settings.kai ?? []
   const xp = data.settings.kaiXp ?? 0
+  const [acc, setAcc] = useState<number | string>('…')
+  useEffect(() => { const t = setTimeout(() => setAcc(brainAccuracy(taught)), 400); return () => clearTimeout(t) }, [taught.length]) // eslint-disable-line react-hooks/exhaustive-deps
   const lv = kaiLevel(xp)
   const achs = achievements(data)
 
@@ -44,6 +47,7 @@ export default function Assistant() {
   const answer = (r: KaiReply, pergunta: string) => {
     if (r.tema) setSettings({ theme: r.tema })
     if (r.recibo) setTimeout(() => setRc(true), 600)
+    if (r.foco) { const t = data.tasks.filter(x => x.status !== 'done').sort((a, b) => ({ alta: 0, media: 1, baixa: 2 }[a.priority] - { alta: 0, media: 1, baixa: 2 }[b.priority]) || (a.due ?? '9').localeCompare(b.due ?? '9'))[0]; if (t) setTimeout(() => startTimer(t.id, 'pomodoro'), 500) }
     if (r.intent === 'reuniao') setTimeout(() => window.dispatchEvent(new CustomEvent('kairotec:meeting', { detail: { title: r.reuniao } })), 600)
     setTyping(true); setMood('think')
     setTimeout(() => { setTyping(false); setMood(r.naoEntendi ? 'wow' : 'happy'); push({ role: 'assistant', content: r.texto, acoes: r.acoes, sugestoes: r.sugestoes, pergunta }) }, 320)
@@ -142,7 +146,8 @@ export default function Assistant() {
         </Card>
         <Card title="👗 Guarda-roupa da Kai" sub={`${achs.filter(a => a.got).length}/${achs.length} conquistas`}>
           <div className="kai-ward">
-            <button className={`kai-outfit ${!data.settings.kaiOutfit || data.settings.kaiOutfit === 'nenhuma' ? 'on' : ''}`} onClick={() => setSettings({ kaiOutfit: 'nenhuma' })}><span className="ko-face"><OutfitPreview o="nenhuma" /></span><small>Sem roupa</small></button>
+            <button className={`kai-outfit ${data.settings.kaiOutfit === 'nenhuma' || (!data.settings.kaiOutfit && !season()) ? 'on' : ''}`} onClick={() => setSettings({ kaiOutfit: 'nenhuma' })}><span className="ko-face"><OutfitPreview o="nenhuma" /></span><small>Sem roupa</small></button>
+            {season() && <button className={`kai-outfit ${data.settings.kaiOutfit === season() || !data.settings.kaiOutfit ? 'on' : ''}`} onClick={() => setSettings({ kaiOutfit: season() })} title="Roupinha da estação — só nesta época!"><span className="ko-face"><OutfitPreview o={season()!} /></span><small>{OUTFITS[season()!]}</small><i>da estação ✨</i></button>}
             {achs.map(a => <button key={a.id} disabled={!a.got} title={a.got ? OUTFITS[a.outfit] : `${a.desc} (${a.progress})`} className={`kai-outfit ${data.settings.kaiOutfit === a.outfit ? 'on' : ''} ${a.got ? '' : 'locked'}`}
               onClick={() => { setSettings({ kaiOutfit: a.outfit }); play('pop') }}>
               <span className="ko-face">{a.got ? <OutfitPreview o={a.outfit} /> : <span className="ko-lock">🔒</span>}</span>
@@ -151,7 +156,7 @@ export default function Assistant() {
         </Card>
         <Card title="Como a Kai aprende" sub="regras + aprendizado de máquina">
           <div className="ai-steps"><p className="muted">Ela reconhece o pedido pelas palavras (“adia”, “cria”, “atrasado”…), entende datas e nomes de tarefas e propõe a ação. Nada muda sem você confirmar.</p>
-            <p className="muted">🧠 Quando nenhuma regra serve, um <b>modelo de aprendizado de máquina</b> (Naive Bayes) que roda aqui no aparelho adivinha o pedido pelas palavras. Ele treina com {brainSize(taught)} frases — e cada frase que você ensina entra no treino.</p>
+            <p className="muted">🧠 Quando nenhuma regra serve, dois <b>modelos de aprendizado de máquina</b> que rodam aqui no aparelho votam juntos: um Naive Bayes com TF-IDF e um k-NN que compara com as frases mais parecidas. Eles entendem sinônimos e erros de digitação, treinam com {brainSize(taught)} frases (as que você ensina valem em dobro) e hoje acertam <b>{acc}%</b> das frases que nunca viram.</p>
             <p className="muted">Não entendeu? Escolha uma opção <b>ou só diga de outro jeito</b> — ela liga as duas frases sozinha.</p>
             <details><summary className="muted" style={{ cursor: 'pointer' }}>Tudo o que ela sabe fazer</summary><ul className="muted" style={{ fontSize: 13, paddingLeft: 18 }}>{INTENTS.filter(i => !['oi', 'valeu'].includes(i.id)).map(i => <li key={i.id}>{i.label}: “{i.exemplo}”</li>)}</ul></details>
           </div>

@@ -38,10 +38,34 @@ async function pullRaw(): Promise<Data | undefined> {
   return JSON.parse(txt)
 }
 
-/** Junta duas versões sem perder nada: itens dos dois lados; se o mesmo item mudou dos dois, vale o local. */
+/**
+ * Junta duas versões sem perder nada:
+ *  • itens novos dos dois lados entram;
+ *  • o que foi apagado em um aparelho (lista "apagados") some nos dois — nada "ressuscita";
+ *  • notas: vale a edição mais recente (updatedAt); demais itens: vale o local;
+ *  • hábitos: junta os dias marcados nos dois aparelhos; diário: um registro por dia.
+ */
 export function mergeData(local: Data, remote: Data): Data {
-  const byId = <T extends { id: string }>(a: T[], b: T[]) => { const m = new Map(b.map(x => [x.id, x])); a.forEach(x => m.set(x.id, x)); return [...m.values()] }
-  return { ...remote, ...local, projects: byId(local.projects, remote.projects), tasks: byId(local.tasks, remote.tasks), events: byId(local.events, remote.events), notes: byId(local.notes, remote.notes), updatedAt: new Date().toISOString() }
+  const tomb = new Map<string, string>()
+  ;[...(remote.apagados ?? []), ...(local.apagados ?? [])].forEach(x => { if ((tomb.get(x.id) ?? '') < x.at) tomb.set(x.id, x.at) })
+  const alive = <T extends { id: string }>(xs: T[]) => xs.filter(x => !tomb.has(x.id))
+  const byId = <T extends { id: string }>(a: T[] = [], b: T[] = [], pick: (l: T, r: T) => T = l => l) => {
+    const m = new Map(b.map(x => [x.id, x])); a.forEach(x => { const r = m.get(x.id); m.set(x.id, r ? pick(x, r) : x) }); return alive([...m.values()])
+  }
+  const newer = <T extends { updatedAt?: string }>(l: T, r: T) => ((r.updatedAt ?? '') > (l.updatedAt ?? '') ? r : l)
+  const diario = new Map((remote.diario ?? []).map(x => [x.date, x])); (local.diario ?? []).forEach(x => diario.set(x.date, x))
+  const habitos = byId(local.habitos, remote.habitos, (l, r) => ({ ...l, days: [...new Set([...l.days, ...r.days])].sort() }))
+  const apagados = [...tomb].map(([id, at]) => ({ id, at })).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 2000)
+  return {
+    ...remote, ...local,
+    projects: byId(local.projects, remote.projects), tasks: byId(local.tasks, remote.tasks), events: byId(local.events, remote.events),
+    notes: byId(local.notes, remote.notes, newer),
+    lembretes: byId(local.lembretes, remote.lembretes, (l, r) => ({ ...l, done: l.done || r.done })),
+    gastos: byId(local.gastos, remote.gastos), metas: byId(local.metas, remote.metas),
+    habitos, diario: [...diario.values()], apagados,
+    settings: { ...remote.settings, ...local.settings, kai: byId((local.settings.kai ?? []).map(k => ({ ...k, id: k.frase })), (remote.settings.kai ?? []).map(k => ({ ...k, id: k.frase }))).map(({ frase, intent }) => ({ frase, intent })), kaiXp: Math.max(local.settings.kaiXp ?? 0, remote.settings.kaiXp ?? 0), diasDeUso: [...new Set([...(local.settings.diasDeUso ?? []), ...(remote.settings.diasDeUso ?? [])])].sort().slice(-400) },
+    updatedAt: new Date().toISOString(),
+  }
 }
 
 /** Busca a versão da nuvem. Devolve os dados a aplicar (ou nada, se o local já está em dia). */

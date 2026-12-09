@@ -1,3 +1,4 @@
+import { shareList } from '../lib/life'
 import { hoursOf } from '../lib/recur'
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import { useStore, uid } from '../lib/store'
@@ -59,7 +60,8 @@ function TaskModal({ t, close }: { t: Partial<Task> | null; close: () => void })
     <div className="field"><label>Repetir</label>
       <div className="row wrap" style={{ gap: 6 }}>{([undefined, 'diaria', 'semanal', 'mensal'] as (Repeat | undefined)[]).map(r =>
         <button key={r ?? 'none'} type="button" className={`chip ${f.repeat === r ? 'on' : ''}`} onClick={() => s({ repeat: r })}>{r ? REPEAT_LABEL[r] : 'Não repete'}</button>)}</div></div>
-    <div className="field"><label>Checklist {f.checklist?.length ? `· ${f.checklist.filter(c => c.done).length}/${f.checklist.length}` : ''}</label>
+    <div className="field"><label className="row" style={{ justifyContent: 'space-between' }}><span>Checklist {f.checklist?.length ? `· ${f.checklist.filter(c => c.done).length}/${f.checklist.length}` : ''}</span>
+      {!!f.checklist?.length && <button type="button" className="btn ghost sm" onClick={async () => { const r = await shareList(f.title || 'Lista', f.checklist!); if (r === 'copied') toast('Lista copiada — cole no WhatsApp/Teams 📋') }}>📤 Compartilhar</button>}</label>
       <div className="checklist">
         {(f.checklist ?? []).map(c => <div key={c.id} className="ck">
           <input type="checkbox" checked={c.done} onChange={e => s({ checklist: f.checklist!.map(x => x.id === c.id ? { ...x, done: e.target.checked } : x) })} />

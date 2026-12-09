@@ -42,6 +42,14 @@ jobs:
           cp -r .github/android/widget/res/. android/app/src/main/res/
           sed -i 's#</application>#    <receiver android:name=".KaiWidget" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/kai_widget_info" /></receiver>\n</application>#' android/app/src/main/AndroidManifest.xml
           grep -n KaiWidget android/app/src/main/AndroidManifest.xml
+      - name: Ícone do Kairotec (tira o "X" padrão do Capacitor)
+        run: |
+          R=android/app/src/main/res
+          rm -f $R/drawable-v24/ic_launcher_foreground.xml $R/drawable/ic_launcher_background.xml
+          rm -rf $R/mipmap-anydpi-v26 $R/mipmap-ldpi
+          cp -r .github/android/icon/res/. $R/
+          cat $R/mipmap-anydpi-v26/ic_launcher.xml
+          grep -rl "ic_launcher_foreground\|ic_launcher_background" $R || true
       - name: Chave fixa (para atualizar o APK por cima)
         run: mkdir -p ~/.android && cp .github/android/debug.keystore ~/.android/debug.keystore
       - name: Gerar APK
