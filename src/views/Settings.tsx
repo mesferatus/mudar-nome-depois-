@@ -12,6 +12,7 @@ import { parseIcs, icsKey } from '../lib/ics'
 import { connectSync, disconnectSync, mergeData, syncConnected } from '../lib/cloudsync'
 import type { Data } from '../lib/types'
 
+export const LIGHT = ['creme', 'morango', 'nuvem', 'jardim', 'lavanda', 'menta', 'sakura']
 export const THEMES = [
   { id: 'kai', name: 'Kai 🌙', c: ['#0d0f22', '#3b3f8f', '#ffd98a'] },
   { id: 'cafe', name: 'Café', c: ['#0b0806', '#3d2a1c', '#f1dabf'] },
@@ -109,9 +110,18 @@ export default function Settings() {
         </div>
         </Sec>
         <Sec id="tema" {...p} icon={<span className="sec-sw" style={{ background: `linear-gradient(135deg, ${cur.c[1]}, ${cur.c[2]})` }} />} title="Tema" sub={cur.name}>
-          <div className="themes">{THEMES.map(t => <button key={t.id} className={`tsw ${s.theme === t.id ? 'on' : ''}`} onClick={() => setSettings({ theme: t.id })}>
+          <div className="themes">{THEMES.map(t => <button key={t.id} className={`tsw ${s.theme === t.id ? 'on' : ''}`} onClick={() => setSettings({ theme: t.id, temaAuto: undefined })}>
           <div className="pv" style={{ background: t.c[0] }}><div style={{ background: t.c[1] }} /><div style={{ padding: 8, display: 'grid', gap: 5, alignContent: 'start' }}><i style={{ height: 6, width: '60%', borderRadius: 4, background: t.c[2] }} /><i style={{ height: 6, width: '80%', borderRadius: 4, background: t.c[1] }} /><i style={{ height: 6, width: '40%', borderRadius: 4, background: t.c[1] }} /></div></div>
           <span className="tsw-n" data-theme={t.id}><KaiFace size={26} form={t.id} /><b style={{ fontSize: 13 }}>{t.name}</b></span></button>)}</div>
+          <div className="auto-theme">
+            <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={!!s.temaAuto} onChange={e => setSettings({ temaAuto: e.target.checked ? { dia: LIGHT.includes(s.theme) ? s.theme : 'creme', noite: LIGHT.includes(s.theme) ? 'kai' : s.theme, de: 7, ate: 19 } : undefined })} /> <b>🌗 Trocar sozinho pelo horário</b></label>
+            {s.temaAuto && <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+              <span className="muted">☀️ Dia</span><select className="input" style={{ width: 'auto' }} value={s.temaAuto.dia} onChange={e => setSettings({ temaAuto: { ...s.temaAuto!, dia: e.target.value } })}>{THEMES.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+              <span className="muted">das</span><input className="input" type="number" min={0} max={23} style={{ width: 64 }} value={s.temaAuto.de ?? 7} onChange={e => setSettings({ temaAuto: { ...s.temaAuto!, de: Number(e.target.value) } })} />
+              <span className="muted">às</span><input className="input" type="number" min={0} max={23} style={{ width: 64 }} value={s.temaAuto.ate ?? 19} onChange={e => setSettings({ temaAuto: { ...s.temaAuto!, ate: Number(e.target.value) } })} />
+              <span className="muted">· 🌙 Noite</span><select className="input" style={{ width: 'auto' }} value={s.temaAuto.noite} onChange={e => setSettings({ temaAuto: { ...s.temaAuto!, noite: e.target.value } })}>{THEMES.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+            </div>}
+          </div>
         </Sec>
       </motion.div>
       <motion.div className="sec-group" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 320, damping: 30, delay: 0.06 }}>
