@@ -161,3 +161,20 @@ export async function hashPin(pin: string): Promise<string> {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('kairotec:' + pin))
   return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('')
 }
+
+/** Lê linhas de indicadores de uma planilha: colunas Data, Indicador, Valor (ou uma coluna por indicador). */
+export function kpiRows(rows: string[][]): { nome: string; date: string; v: number }[] {
+  if (rows.length < 2) return []
+  const h = rows[0].map(x => x.toLowerCase())
+  const di = h.findIndex(x => /data|dia|date|m[eê]s/.test(x)); if (di < 0) return []
+  const date = (v: string) => (guessCol([v]).type === 'date' ? guessCol([v]).conv(v) : undefined) as string | undefined
+  const num = (v: string) => Number(v.replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.').replace(/[R$%\s]/g, ''))
+  const ni = h.findIndex(x => /indicador|kpi|nome|m[eé]trica/.test(x)), vi = h.findIndex(x => /^valor|value|resultado/.test(x))
+  const out: { nome: string; date: string; v: number }[] = []
+  for (const r of rows.slice(1)) {
+    const d = date(r[di] ?? ''); if (!d) continue
+    if (ni >= 0 && vi >= 0) { const v = num(r[vi] ?? ''); if (r[ni] && !isNaN(v)) out.push({ nome: r[ni], date: d, v }) }
+    else rows[0].forEach((name, c) => { if (c === di || !name) return; const v = num(r[c] ?? ''); if (r[c] && !isNaN(v)) out.push({ nome: name, date: d, v }) })
+  }
+  return out
+}

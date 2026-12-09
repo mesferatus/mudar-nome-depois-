@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import { useStore, uid } from '../lib/store'
-import { correl, kpiStatus, moodVsDone } from '../lib/extras'
+import { correl, kpiRows, kpiStatus, moodVsDone, parseCsv } from '../lib/extras'
 import type { Kpi } from '../lib/types'
 import { Card, Empty } from './ui'
 
@@ -33,7 +33,20 @@ export function KpiPanel() {
   const lancar = (k: Kpi) => { const v = Number((val[k.id] ?? '').replace(',', '.')); if (val[k.id] === undefined || val[k.id] === '' || isNaN(v)) return
     save(kpis.map(x => x.id === k.id ? { ...x, pontos: [...x.pontos.filter(p => p.date !== hoje), { date: hoje, v }].sort((a, b) => a.date.localeCompare(b.date)).slice(-120) } : x))
     setVal(s => ({ ...s, [k.id]: '' })); toast(`📊 ${k.nome}: ${v}${k.unidade ?? ''} lançado`) }
-  return <Card title={<span className="row" style={{ gap: 8 }}>Meus indicadores <button className="btn sm ghost" onClick={() => setNovo(v => !v)}>{novo ? 'Cancelar' : '+ Indicador'}</button></span>} sub="você lança, a Kai acompanha" delay={.05} className="ins-wide">
+  const importar = async (f: File) => {
+    let rows: string[][]
+    if (/\.xlsx$/i.test(f.name)) { const ExcelJS = (await import('exceljs')).default; const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await f.arrayBuffer())
+      rows = []; wb.worksheets[0]?.eachRow(r => { rows.push((r.values as unknown[]).slice(1).map(v => v instanceof Date ? v.toISOString().slice(0, 10) : v && typeof v === 'object' && 'result' in v ? String((v as { result: unknown }).result) : String(v ?? ''))) }) }
+    else rows = parseCsv(await f.text())
+    const pts = kpiRows(rows)
+    if (!pts.length) { toast('Não achei dados. Use colunas: Data, Indicador, Valor (ou Data + uma coluna por indicador)'); return }
+    const ks = [...kpis]
+    for (const p of pts) { let k = ks.find(x => x.nome.toLowerCase() === p.nome.toLowerCase()); if (!k) { k = { id: uid(), nome: p.nome, maiorMelhor: true, pontos: [] }; ks.push(k) }
+      const i = ks.indexOf(k); ks[i] = { ...k, pontos: [...k.pontos.filter(x => x.date !== p.date), { date: p.date, v: p.v }].sort((a, b) => a.date.localeCompare(b.date)).slice(-120) } }
+    save(ks); toast(`📊 ${pts.length} valores importados`)
+  }
+  return <Card title={<span className="row" style={{ gap: 8 }}>Meus indicadores <button className="btn sm ghost" onClick={() => setNovo(v => !v)}>{novo ? 'Cancelar' : '+ Indicador'}</button>
+    <label className="btn sm ghost" title="Importar de planilha (Data, Indicador, Valor)">⬆ Planilha<input type="file" accept=".csv,.xlsx,.txt" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) importar(f) }} /></label></span>} sub="você lança, a Kai acompanha" delay={.05} className="ins-wide">
     {novo && <div className="kpi-new">
       <input className="input" placeholder="Nome (ex.: OTIF)" value={form.nome} onChange={e => setForm({ ...form, nome: e.target.value })} />
       <input className="input" placeholder="Unidade" value={form.unidade} onChange={e => setForm({ ...form, unidade: e.target.value })} style={{ width: 80 }} />

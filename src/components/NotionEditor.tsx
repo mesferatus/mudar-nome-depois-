@@ -68,7 +68,40 @@ const Drawing = createReactBlockSpec(
     : block.props.src ? <img className="bn-draw-img" src={block.props.src} alt="Desenho" /> : <span className="muted">Desenho vazio</span> },
 )
 
-const schema = withMultiColumn(BlockNoteSchema.create({ blockSpecs: { ...base.blockSpecs, callout: Callout(), pageLink: PageLink(), database: DatabaseBlock(), sticker: Sticker(), drawing: Drawing() } }))
+// Gravação de áudio na página, com transcrição ao vivo (quando o aparelho tem ditado). Até 3 min, áudio compacto.
+function AudioRec({ src, text, save }: { src: string; text: string; save: (p: { src?: string; text?: string }) => void }) {
+  const [rec, setRec] = useState(false), [secs, setSecs] = useState(0), [live, setLive] = useState('')
+  const stopRef = useRef<() => void>()
+  const start = async () => {
+    let stream: MediaStream
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }) } catch { alert('Sem permissão para o microfone'); return }
+    const mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find(m => MediaRecorder.isTypeSupported?.(m)) ?? ''
+    const mr = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), audioBitsPerSecond: 24000 }), parts: Blob[] = []
+    let txt = text ? text + ' ' : ''
+    let stopListen: (() => void) | undefined
+    try { const { listen } = await import('../lib/voice'); stopListen = listen((fin, inter) => { if (fin) txt += fin + ' '; setLive(txt + inter) }, () => {}) } catch { /* sem ditado: só áudio */ }
+    mr.ondataavailable = e => parts.push(e.data)
+    mr.onstop = () => { stream.getTracks().forEach(t => t.stop()); const r = new FileReader(); r.onload = () => save({ src: String(r.result), text: txt.trim() || undefined }); r.readAsDataURL(new Blob(parts, { type: mr.mimeType })) }
+    mr.start(); setRec(true); setSecs(0); setLive(text)
+    const t0 = Date.now(), iv = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); setSecs(s); if (s >= 180) stopRef.current?.() }, 500)
+    stopRef.current = () => { clearInterval(iv); stopListen?.(); if (mr.state !== 'inactive') mr.stop(); setRec(false) }
+  }
+  useEffect(() => () => stopRef.current?.(), [])
+  return <div className="bn-audio" contentEditable={false}>
+    <div className="row" style={{ gap: 10 }}>
+      <button className={`bn-rec ${rec ? 'on' : ''}`} onClick={() => rec ? stopRef.current?.() : start()} aria-label={rec ? 'Parar' : 'Gravar'}>{rec ? '■' : '●'}</button>
+      {rec ? <span className="mono">{Math.floor(secs / 60)}:{String(secs % 60).padStart(2, '0')} <span className="muted">/ 3:00 · gravando…</span></span>
+        : src ? <audio controls src={src} style={{ flex: 1, height: 36 }} /> : <span className="muted">Toque para gravar (até 3 min)</span>}
+    </div>
+    {(rec ? live : text) && <p className="bn-audio-t">{rec ? live : text}</p>}
+  </div>
+}
+const AudioBlock = createReactBlockSpec(
+  { type: 'audioNote', propSchema: { src: { default: '' }, text: { default: '' } }, content: 'none' },
+  { render: ({ block, editor }) => <AudioRec src={block.props.src} text={block.props.text} save={p => editor.updateBlock(block, { props: p } as any)} /> },
+)
+
+const schema = withMultiColumn(BlockNoteSchema.create({ blockSpecs: { ...base.blockSpecs, callout: Callout(), pageLink: PageLink(), database: DatabaseBlock(), sticker: Sticker(), drawing: Drawing(), audioNote: AudioBlock() } }))
 
 const dark = () => getComputedStyle(document.documentElement).colorScheme.includes('dark')
 const readFile = (f: File) => new Promise<string>((ok, bad) => {
@@ -112,6 +145,8 @@ export function NotionEditor({ doc, body, onChange, onLink, renderDb, onCreate, 
         onItemClick: () => insert({ type: 'sticker', props: { s: 'kai', tilt: -6 } }) },
       { title: 'Desenho', subtext: 'Desenhe à mão livre (dedo ou caneta)', aliases: ['desenho', 'desenhar', 'draw', 'rabisco', 'quadro'], group: 'Kairotec', icon: <span>✏️</span>,
         onItemClick: () => insert({ type: 'drawing', props: { src: '' } }) },
+      { title: 'Áudio', subtext: 'Grave um áudio com transcrição', aliases: ['audio', 'gravar', 'gravacao', 'voz', 'nota de voz'], group: 'Kairotec', icon: <span>🎙️</span>,
+        onItemClick: () => insert({ type: 'audioNote', props: { src: '', text: '' } }) },
       { title: 'Destaque', subtext: 'Caixa com ícone (callout)', aliases: ['callout', 'destaque', 'aviso'], group: 'Kairotec', icon: <span>💡</span>,
         onItemClick: () => insert({ type: 'callout', props: { icon: '💡' }, content: [] as any }) },
       ...([['resumir', 'Kai: resumir a página', 'Resumo com as frases principais', '📝', ['resumo', 'resumir', 'kai']], ['extrair', 'Kai: extrair tarefas', 'Acha tarefas e compromissos no texto', '✅', ['tarefas', 'extrair', 'kai']],

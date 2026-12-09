@@ -22,7 +22,7 @@ export default function Assistant() {
   const WDN = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
   const nextWd = (wd: number) => { const x = new Date(); x.setDate(x.getDate() + (((wd - x.getDay()) + 7) % 7 || 7)); return x.toISOString().slice(0, 10) }
   const [msgs, setMsgs] = useState<Msg[]>([])
-  const [input, setInput] = useState('')
+  const [input, setInput] = useState(() => { try { const d = localStorage.getItem('kairotec:kai-draft'); if (d) { localStorage.removeItem('kairotec:kai-draft'); return d } } catch { /* ignore */ } return '' })
   const [typing, setTyping] = useState(false)
   const [mood, setMood] = useState<Mood>('happy')
   const [rc, setRc] = useState(false)

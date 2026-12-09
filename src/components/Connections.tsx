@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import QRCode from 'qrcode'
+import { APK_URL } from '../lib/native'
 import { useStore } from '../lib/store'
 import { Btn, Card, Icon } from './ui'
 import { isDesktop, syncOutlook, syncIcsUrl, importFromNotionApi, addImported } from '../lib/integrations'
@@ -83,6 +84,8 @@ export function Connections() {
         const remote = await pullSync(data).catch(() => undefined); if (remote) replaceAll(remote)
         toast('Conectado ✨ seus dados chegaram'); e.currentTarget.value = ''
       }} /></div>
+      <div className="list-row"><span className="cx-ic">📲</span><div style={{ flex: 1 }}><b>App Android (APK)</b><div className="muted" style={{ fontSize: 12 }}>Instale por cima do antigo para pegar ícone, widget e botão voltar novos.</div></div>
+        <a className="btn sm" href={APK_URL} target="_blank" rel="noreferrer">Baixar APK</a></div>
     </Card>
 
     <Card title="Notion" sub="trazer páginas e bancos de dados">

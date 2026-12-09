@@ -51,3 +51,11 @@ describe('contexto da Kai', () => {
     expect(r.acoes[0]).toMatchObject({ tipo: 'criar_tarefa' })
   })
 })
+
+import { kpiRows } from '../lib/extras'
+describe('indicadores por planilha', () => {
+  it('formato longo e largo', () => {
+    expect(kpiRows([['Data', 'Indicador', 'Valor'], ['01/12/2026', 'OTIF', '95,5']])).toEqual([{ nome: 'OTIF', date: '2026-12-01', v: 95.5 }])
+    expect(kpiRows([['Data', 'OTIF', 'Lead time'], ['2026-12-01', '90', '4']])).toHaveLength(2)
+  })
+})

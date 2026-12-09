@@ -5,11 +5,14 @@ name: App Android (.apk)
 on:
   push:
     branches: [main]
+  # em PR só compila (confere o código Android antes de entrar), sem publicar
+  pull_request:
+    paths: ['.github/android/**', '.github/workflows/android.yml', 'capacitor.config.json', 'package.json']
   workflow_dispatch:
 permissions:
   contents: write
 concurrency:
-  group: android
+  group: android-${{ github.event_name }}
   cancel-in-progress: true
 jobs:
   apk:
@@ -41,7 +44,12 @@ jobs:
           cp .github/android/widget/java/*.java "$J/"
           cp -r .github/android/widget/res/. android/app/src/main/res/
           sed -i 's#</application>#    <receiver android:name=".KaiWidget" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/kai_widget_info" /></receiver>\n</application>#' android/app/src/main/AndroidManifest.xml
-          grep -n KaiWidget android/app/src/main/AndroidManifest.xml
+          sed -i 's#</application>#    <receiver android:name=".KaiWidgetSmall" android:exported="false"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/kai_widget_small_info" /></receiver>\n</application>#' android/app/src/main/AndroidManifest.xml
+          # "Compartilhar → Kairotec" em outros apps (texto e links)
+          perl -0pi -e 's#(<intent-filter>\s*<action android:name="android.intent.action.MAIN" />)#<intent-filter><action android:name="android.intent.action.SEND" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="text/plain" /></intent-filter>\n            $1#' android/app/src/main/AndroidManifest.xml
+          grep -n "KaiWidget\|SEND" android/app/src/main/AndroidManifest.xml
+          # microfone para gravar áudio nas notas
+          grep -q RECORD_AUDIO android/app/src/main/AndroidManifest.xml || sed -i 's#<application#<uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <application#' android/app/src/main/AndroidManifest.xml
           # teclado não cobre os campos: a tela encolhe quando ele abre
           grep -q windowSoftInputMode android/app/src/main/AndroidManifest.xml || sed -i 's#android:name=".MainActivity"#android:name=".MainActivity" android:windowSoftInputMode="adjustResize"#' android/app/src/main/AndroidManifest.xml
       - name: Ícone do Kairotec (tira o "X" padrão do Capacitor)
@@ -64,6 +72,7 @@ jobs:
         run: ./gradlew assembleDebug --no-daemon
       - run: cp android/app/build/outputs/apk/debug/app-debug.apk Kairotec.apk
       - name: Publicar no Release "android"
+        if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android
