@@ -66,6 +66,7 @@ export default function Dashboard() {
                 return <motion.div key={e.id} className={`tl-i ${past ? 'past' : ''} ${live ? 'live' : ''}`} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * .04 }}>
                   <span className="tl-t mono">{e.start}</span><span className="tl-d" style={{ background: proj(e.projectId)?.color ?? 'var(--accent)', borderColor: proj(e.projectId)?.color ?? 'var(--accent)' }} />
                   <div className="tl-c" onClick={() => editEvent(e)}><b>{e.title}</b><small>{e.start}–{e.end}{live ? ' · agora' : ''}{e.location ? ` · ${e.location}` : ''}</small></div>
+                  {sel === t && !past && <button className="meet-go" title="Começar reunião" onClick={() => window.dispatchEvent(new CustomEvent('kairotec:meeting', { detail: { title: e.title } }))}>▶ Reunião</button>}
                 </motion.div>
               })}
             </div>}

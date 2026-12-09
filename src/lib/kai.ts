@@ -26,6 +26,7 @@ export interface KaiReply {
   sugestoes?: { id: string; label: string }[]
   tema?: string
   recibo?: boolean
+  reuniao?: string
 }
 
 export const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^\w\s#!~:/-]/g, ' ').replace(/\s+/g, ' ').trim()
@@ -181,6 +182,8 @@ export const INTENTS: Intent[] = [
       if (!r.texto) return { acoes: [], texto: 'Claro! Do que eu te lembro, e quando? Ex.: “me lembra de ligar pro fornecedor às 15h”.' }
       return { acoes: [{ tipo: 'lembrete', texto: r.texto, at: r.at }], texto: `Combinado! Te aviso ${r.quando} 🔔` }
     } },
+  { id: 'reuniao', label: 'Começar uma reunião', exemplo: 'começar reunião de inbound', peso: 3, regras: [/\b(comec\w*|inicia\w*|abr\w*|modo)\s+(a\s+|uma\s+)?reuniao\b/],
+    run: ({ text }) => ({ acoes: [], reuniao: text.replace(/^.*?reuni[aã]o\s*(de|sobre|com)?\s*/i, '').trim() || undefined, texto: 'Abrindo o modo reunião ⏱️ Eu anoto as tarefas no final!' }) },
   { id: 'recibo', label: 'Imprimir o recibo do dia', exemplo: 'imprime meu dia', peso: 2, regras: [/\b(imprime|imprimir|imprima|recibo|maquina de escrever|resumo do dia)\b/],
     run: () => ({ acoes: [], recibo: true, texto: 'Ligando a impressorinha… 🧾✨' }) },
   { id: 'tema', label: 'Trocar o tema', exemplo: 'muda o tema para morango', regras: [/\b(tema|cor do app|visual)\b/],
