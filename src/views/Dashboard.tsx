@@ -43,7 +43,8 @@ export default function Dashboard() {
   return <Page>
     <Receipt open={rc} close={() => setRc(false)} />
     <div className="head home"><div><h1>{hello()}{data.settings.userName ? `, ${data.settings.userName}` : ''}</h1>
-      <p>{new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })}</p></div></div>
+      <p>{new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })}</p></div><div className="sp" />
+      <button className="btn sm ghost no-print" title="Salvar o painel inteiro em PDF" onClick={() => { document.documentElement.classList.add('print-panel'); setTimeout(() => { window.print(); document.documentElement.classList.remove('print-panel') }, 80) }}>⬇ PDF do painel</button></div>
     <div className="dash-top">
       <motion.div className="card planner" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 26 }}>
         <div className="wk-strip">{week.map((d, i) => {

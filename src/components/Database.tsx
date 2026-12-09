@@ -113,7 +113,9 @@ export function Database({ db, open }: { db: Note; open: (id: string) => void })
   const addRow = (props: Note['props'] = {}) => { const n = upsertNote({ title: '', parentId: db.id, icon: '📄', body: '', props: { _criado: today(), ...props } }); return n }
   const groupable = schema.props.filter(p => p.type === 'select' || p.type === 'multi' || p.type === 'checkbox')
   const groupProp = groupable.find(p => p.id === schema.groupBy) ?? groupable[0]
-  const dateProp = schema.props.find(p => p.type === 'date')
+  const dateProps = schema.props.filter(p => p.type === 'date')
+  const dateProp = dateProps.find(p => !/fim|t[eé]rmino|entrega|at[eé]/i.test(p.name)) ?? dateProps[0]
+  const endProp = dateProps.find(p => p !== dateProp && /fim|t[eé]rmino|entrega|at[eé]/i.test(p.name)) ?? dateProps.find(p => p !== dateProp)
   const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1) })
   const [dragTo, setDragTo] = useState<string | null>(null)
   const addDateProp = () => setSchema({ props: [...schema.props, { id: 'p' + Date.now().toString(36), name: 'Data', type: 'date' }] })
@@ -256,9 +258,13 @@ export function Database({ db, open }: { db: Note; open: (id: string) => void })
       return <div className="db-tl">
         <div className="db-tl-h">{days.map((d, i) => <span key={i} className={d.getDay() === 1 ? 'wk' : ''}>{d.getDay() === 1 || i === 0 ? `${d.getDate()}/${d.getMonth() + 1}` : ''}</span>)}</div>
         <div className="db-tl-today" style={{ left: `calc(${(7 / 42) * 100}% + 3px)` }} />
-        {dated.map(r => { const i = idx(String(r.props![dateProp.id])); if (i < 0 || i > 41) return null
-          return <div key={r.id} className="db-tl-r"><motion.button layout className="db-tl-bar" style={{ left: `${(i / 42) * 100}%` }} onClick={() => open(r.id)} initial={{ scaleX: 0 }} animate={{ scaleX: 1 }}>{r.icon ?? '📄'} {r.title || 'Sem título'}</motion.button></div> })}
+        {dated.map(r => { const i = idx(String(r.props![dateProp.id])), fimS = endProp ? String(r.props?.[endProp.id] ?? '') : ''
+          const j = fimS ? Math.max(i, idx(fimS)) : i
+          if (j < 0 || i > 41) return null
+          const a = Math.max(0, i), b = Math.min(41, j)
+          return <div key={r.id} className="db-tl-r"><motion.button layout className="db-tl-bar" title={fimS ? `${r.props![dateProp.id]} → ${fimS}` : ''} style={{ left: `${(a / 42) * 100}%`, ...(fimS ? { width: `${((b - a + 1) / 42) * 100}%`, minWidth: 0 } : {}) }} onClick={() => open(r.id)} initial={{ scaleX: 0 }} animate={{ scaleX: 1 }}>{r.icon ?? '📄'} {r.title || 'Sem título'}</motion.button></div> })}
         {!dated.length && <div className="muted" style={{ padding: 12 }}>Nenhuma linha com data nas próximas semanas.</div>}
+        {!endProp && <button className="btn sm ghost" style={{ margin: 8 }} onClick={() => setSchema({ props: [...schema.props, { id: 'p' + Date.now().toString(36), name: 'Fim', type: 'date' }] })}>+ Data de fim (barras de início a fim)</button>}
       </div>
     })()}
 

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import { useStore } from '../lib/store'
 import { insights } from '../lib/insights'
+import { pctDelta } from '../lib/more'
 import { printMonthReport } from '../lib/printreport'
 import { KpiPanel, MoodChart } from '../components/Extras'
 import { Card, Page, Seg, CountUp, Empty, plural } from '../components/ui'
@@ -11,6 +12,9 @@ export default function Insights() {
   const { data } = useStore()
   const [days, setDays] = useState<'30' | '90' | '365'>('30')
   const r = useMemo(() => insights(data, Number(days)), [data, days])
+  const prev = useMemo(() => { const n = new Date(); n.setDate(n.getDate() - Number(days)); return insights(data, Number(days), n) }, [data, days])
+  const dl = (a: number | null, b: number | null, menorMelhor = false) => { const p = pctDelta(a, b); if (p === null || p === 0) return null
+    const bom = menorMelhor ? p < 0 : p > 0; return <span style={{ color: bom ? 'var(--ok)' : 'var(--warn)', fontSize: 12, fontWeight: 600 }}>{p > 0 ? '▲' : '▼'} {Math.abs(p)}%</span> }
   const maxH = Math.max(1, ...r.byProject.map(p => p.hours))
   const maxW = Math.max(1, ...r.weeks.map(w => Math.max(w.done, w.hours)))
   const maxD = Math.max(1, ...r.weekday.map(w => w.n))
@@ -23,13 +27,13 @@ export default function Insights() {
     <div className="ins">
       <div className="kpis ins-k">
         {[
-          { l: 'Entregas', v: r.done, s: 'concluídas no período' },
-          { l: 'No prazo', v: r.onTimeRate, suf: '%', s: r.onTimeRate === null ? 'sem prazos no período' : 'das que tinham prazo', c: r.onTimeRate !== null && r.onTimeRate < 70 ? 'var(--warn)' : 'var(--ok)' },
-          { l: 'Lead time', v: r.avgLead, suf: 'd', s: 'da criação à entrega' },
-          { l: 'Foco', v: r.hours, suf: 'h', s: 'registradas no cronômetro' },
-          { l: 'Reuniões', v: r.meetingH, suf: 'h', s: 'na agenda' },
+          { l: 'Entregas', v: r.done, s: 'concluídas no período', d: dl(r.done, prev.done) },
+          { l: 'No prazo', v: r.onTimeRate, suf: '%', s: r.onTimeRate === null ? 'sem prazos no período' : 'das que tinham prazo', c: r.onTimeRate !== null && r.onTimeRate < 70 ? 'var(--warn)' : 'var(--ok)', d: dl(r.onTimeRate, prev.onTimeRate) },
+          { l: 'Lead time', v: r.avgLead, suf: 'd', s: 'da criação à entrega', d: dl(r.avgLead, prev.avgLead, true) },
+          { l: 'Foco', v: r.hours, suf: 'h', s: 'registradas no cronômetro', d: dl(r.hours, prev.hours) },
+          { l: 'Reuniões', v: r.meetingH, suf: 'h', s: 'na agenda', d: dl(r.meetingH, prev.meetingH, true) },
         ].map((k, i) => <Card key={k.l} className="kpi" delay={i * .04}><div className="l">{k.l}</div>
-          <div className="v" style={{ color: k.c }}>{k.v === null ? '—' : <CountUp value={k.v} suffix={k.suf ?? ''} />}</div><div className="s">{k.s}</div></Card>)}
+          <div className="v" style={{ color: k.c }}>{k.v === null ? '—' : <CountUp value={k.v} suffix={k.suf ?? ''} />}</div><div className="s">{k.s}{k.d && <> · {k.d} <span className="muted">vs período anterior</span></>}</div></Card>)}
       </div>
 
       <Card title="Ritmo semanal" sub="entregas · horas de foco · atrasos" delay={.1}>

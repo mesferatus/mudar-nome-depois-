@@ -63,6 +63,11 @@ function Outfit({ o }: { o: string }) {
     case 'halloween': return <g><path d="M18 20 Q32 -6 46 18 Z" fill="#5b3fa0" /><ellipse cx="32" cy="20" rx="20" ry="4.5" fill="#5b3fa0" /><rect x="22" y="15" width="20" height="3.4" fill="#ff9f3d" /></g>
     case 'carnaval': return <g><path d="M15 31 q8 -6 15 1 q2 2 4 0 q7 -7 15 -1 q-2 9 -10 9 q-5 0 -7 -4 q-2 4 -7 4 q-8 0 -10 -9z" fill="#c35bd9" /><circle cx="24" cy="35" r="3" fill="var(--kai-body)" /><circle cx="40" cy="35" r="3" fill="var(--kai-body)" /><path d="M48 30 q8 -14 4 -22 M50 28 q10 -8 12 -16" stroke="#ffd36b" strokeWidth="2" fill="none" /></g>
     case 'junina': return <g><path d="M8 22 Q32 -2 56 22 Q32 14 8 22Z" fill="#e0b46a" /><path d="M10 21 Q32 12 54 21" stroke="#c4542f" strokeWidth="2.2" fill="none" /><circle cx="22" cy="44" r="1" fill="#6b3b1f" /><circle cx="42" cy="45" r="1" fill="#6b3b1f" /></g>
+    case 'pascoa': return <g><ellipse cx="23" cy="2" rx="5" ry="15" fill="#fff" stroke="#f3c6d6" strokeWidth="1.2" transform="rotate(-14 23 12)" /><ellipse cx="23" cy="3" rx="2.2" ry="10" fill="#ffc6da" transform="rotate(-14 23 12)" />
+      <ellipse cx="41" cy="2" rx="5" ry="15" fill="#fff" stroke="#f3c6d6" strokeWidth="1.2" transform="rotate(14 41 12)" /><ellipse cx="41" cy="3" rx="2.2" ry="10" fill="#ffc6da" transform="rotate(14 41 12)" /></g>
+    case 'chef': return <g><path d="M20 18 Q14 8 22 5 Q26 -2 33 3 Q40 -2 44 5 Q52 8 45 18Z" fill="#fff" stroke="#ddd" strokeWidth="1" /><rect x="20" y="15" width="25" height="6" rx="1.5" fill="#fff" stroke="#ddd" strokeWidth="1" /></g>
+    case 'mago': return <g transform="rotate(-8 32 12)"><path d="M18 20 L33 -10 L47 20Z" fill="#4b3fa0" /><ellipse cx="32" cy="20" rx="19" ry="4" fill="#4b3fa0" /><path d="M29 6 l1.2 2.4 2.6 .4 -1.9 1.8 .5 2.6 -2.4 -1.2 -2.4 1.2 .5 -2.6 -1.9 -1.8 2.6 -.4z" fill="#ffd36b" /><circle cx="38" cy="12" r="1.2" fill="#ffd36b" /></g>
+    case 'boina': return <g><ellipse cx="30" cy="15" rx="19" ry="7" fill="#d14b5a" transform="rotate(-10 30 15)" /><circle cx="30" cy="8" r="2" fill="#d14b5a" /></g>
     default: return null
   }
 }
@@ -103,6 +108,11 @@ function Extra({ form, back }: { form: string; back?: boolean }) {
     case 'oceano': return <g><path d="M24 15 l3 -9 3 6 2 -8 2 8 3 -6 3 9z" fill="#ffd6a5" stroke="#f0a36b" strokeWidth=".8" strokeLinejoin="round" />{[[12, 22, 2.4], [8, 30, 1.6], [54, 24, 2]].map(([x, y, r], i) => <motion.circle key={i} cx={x} cy={y} r={r} fill="none" stroke="#bff4fb" strokeWidth="1" animate={{ y: [0, -6, 0], opacity: [.3, .9, .3] }} transition={{ repeat: Infinity, duration: 2.6, delay: i * .5 }} />)}</g>
     case 'sakura': return <g>{[[20, 15, 1], [44, 14, 1.1], [32, 9, .9]].map(([x, y, k], i) => <g key={i} transform={`translate(${x} ${y}) scale(${k})`}>{[0, 72, 144, 216, 288].map(a => <ellipse key={a} cx={Math.cos(a * Math.PI / 180) * 3} cy={Math.sin(a * Math.PI / 180) * 3} rx="2.6" ry="2" transform={`rotate(${a} ${Math.cos(a * Math.PI / 180) * 3} ${Math.sin(a * Math.PI / 180) * 3})`} fill="#ffc2dd" />)}<circle r="1.4" fill="#ff7fae" /></g>)}</g>
     case 'creme': return <g transform="translate(32 14)"><path d="M0 0 L-9 -6 V6Z M0 0 L9 -6 V6Z" fill="var(--kai-cheek)" /><circle r="2.6" fill="var(--kai-cheek)" stroke="#fff" strokeOpacity=".6" /></g>
+    case 'pascoa': return <g><ellipse cx="23" cy="2" rx="5" ry="15" fill="#fff" stroke="#f3c6d6" strokeWidth="1.2" transform="rotate(-14 23 12)" /><ellipse cx="23" cy="3" rx="2.2" ry="10" fill="#ffc6da" transform="rotate(-14 23 12)" />
+      <ellipse cx="41" cy="2" rx="5" ry="15" fill="#fff" stroke="#f3c6d6" strokeWidth="1.2" transform="rotate(14 41 12)" /><ellipse cx="41" cy="3" rx="2.2" ry="10" fill="#ffc6da" transform="rotate(14 41 12)" /></g>
+    case 'chef': return <g><path d="M20 18 Q14 8 22 5 Q26 -2 33 3 Q40 -2 44 5 Q52 8 45 18Z" fill="#fff" stroke="#ddd" strokeWidth="1" /><rect x="20" y="15" width="25" height="6" rx="1.5" fill="#fff" stroke="#ddd" strokeWidth="1" /></g>
+    case 'mago': return <g transform="rotate(-8 32 12)"><path d="M18 20 L33 -10 L47 20Z" fill="#4b3fa0" /><ellipse cx="32" cy="20" rx="19" ry="4" fill="#4b3fa0" /><path d="M29 6 l1.2 2.4 2.6 .4 -1.9 1.8 .5 2.6 -2.4 -1.2 -2.4 1.2 .5 -2.6 -1.9 -1.8 2.6 -.4z" fill="#ffd36b" /><circle cx="38" cy="12" r="1.2" fill="#ffd36b" /></g>
+    case 'boina': return <g><ellipse cx="30" cy="15" rx="19" ry="7" fill="#d14b5a" transform="rotate(-10 30 15)" /><circle cx="30" cy="8" r="2" fill="#d14b5a" /></g>
     default: return null
   }
 }

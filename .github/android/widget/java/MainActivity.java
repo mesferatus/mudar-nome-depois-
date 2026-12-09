@@ -10,12 +10,22 @@ public class MainActivity extends BridgeActivity {
   public void onCreate(Bundle saved) {
     super.onCreate(saved);
     keepShared(getIntent());
+    keepShortcut(getIntent());
   }
 
   @Override
   protected void onNewIntent(Intent intent) {
     super.onNewIntent(intent);
     keepShared(intent);
+    keepShortcut(intent);
+  }
+
+  /** Atalho do ícone (segurar o ícone do app): guarda a tela pedida (Preferences "atalho"). */
+  private void keepShortcut(Intent it) {
+    try {
+      if (it == null || !"com.kairotec.app.ATALHO".equals(it.getAction()) || it.getData() == null) return;
+      getSharedPreferences("CapacitorStorage", Context.MODE_PRIVATE).edit().putString("atalho", it.getData().getHost()).apply();
+    } catch (Exception ignored) { }
   }
 
   /** "Compartilhar → Kairotec" em outro app: guarda o texto para a Kai ler (Preferences "shared"). */

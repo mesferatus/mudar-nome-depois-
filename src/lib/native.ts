@@ -35,6 +35,17 @@ export async function apkUpdateAvailable(): Promise<boolean> {
   } catch { return false }
 }
 
+/** Tela pedida por um atalho do ícone (assistente | nova | agenda). Lido uma vez. */
+export async function takeShortcut(): Promise<string | null> {
+  if (!isNative()) return null
+  try {
+    const { Preferences } = await import('@capacitor/preferences')
+    const { value } = await Preferences.get({ key: 'atalho' })
+    if (value) await Preferences.remove({ key: 'atalho' })
+    return value
+  } catch { return null }
+}
+
 /** Texto compartilhado de outro app (Android → Compartilhar → Kairotec). Lido uma vez e apagado. */
 export async function takeShared(): Promise<string | null> {
   if (!isNative()) return null

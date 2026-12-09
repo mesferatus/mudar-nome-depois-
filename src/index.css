@@ -1093,7 +1093,7 @@ body {
 .rc-l { white-space: pre-wrap; word-break: break-word; }
 .rc-tear { height: 12px; margin: 8px -16px 0; background: linear-gradient(-45deg, transparent 6px, #fffdf7 0) 0 0 / 12px 12px repeat-x, linear-gradient(45deg, transparent 6px, #fffdf7 0) 0 0 / 12px 12px repeat-x; transform: translateY(10px); }
 @media print {
-  body * { visibility: hidden !important; }
+  html:not(.print-note):not(.print-panel) body * { visibility: hidden !important; }
   #recibo, #recibo * { visibility: visible !important; }
   #recibo { position: absolute; left: 0; top: 0; width: 72mm; box-shadow: none; padding: 0 2mm; font-size: 11px; }
   .rc-tear { display: none; }
@@ -1525,3 +1525,26 @@ html, body { overscroll-behavior-y: none; }
 .ev-task { display: flex; gap: 8px; align-items: center; padding: 6px 0; font-size: 14px; }
 .ev-task span { flex: 1; }
 .pmap{width:100%;height:auto;max-height:70vh}
+/* mini janela flutuante do PC */
+html.mini .side, html.mini .nav-bar, html.mini aside.side { display: none !important }
+html.mini .main { padding: 8px !important }
+/* temas de época: uma faixa sutil no topo da tela (Natal, Páscoa, junina…) */
+html[data-season]:not([data-season=""]) body::before { content: ""; position: fixed; inset: 0 0 auto 0; height: 4px; z-index: 50; pointer-events: none; opacity: .85 }
+html[data-season=natal] body::before { background: repeating-linear-gradient(90deg, #e5484d 0 18px, #fff 18px 24px, #3fa564 24px 42px, #fff 42px 48px) }
+html[data-season=anonovo] body::before { background: linear-gradient(90deg, #ffd36b, #fff4c2, #ffd36b) }
+html[data-season=pascoa] body::before { background: linear-gradient(90deg, #ffc6da, #c9e7ff, #fff1a8, #d6f5d6) }
+html[data-season=junina] body::before { background: repeating-linear-gradient(90deg, #e5484d 0 14px, #ffd36b 14px 28px, #3b82f6 28px 42px, #3fa564 42px 56px) }
+html[data-season=halloween] body::before { background: linear-gradient(90deg, #ff9f3d, #5b3fa0, #ff9f3d) }
+html[data-season=carnaval] body::before { background: linear-gradient(90deg, #c35bd9, #ffd36b, #3fc8a0, #ff6b8a) }
+
+/* PDF do painel inteiro */
+@media print {
+  html.print-panel .side, html.print-panel .nav-plus, html.print-panel .no-print, html.print-panel .kai-float, html.print-panel .tabbar { display: none !important }
+  html.print-panel, html.print-panel body, html.print-panel .main { height: auto !important; overflow: visible !important }
+  html.print-panel .main { padding: 0 !important; margin: 0 !important }
+  html.print-panel * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+.db-tl-bar{overflow:hidden;text-overflow:ellipsis}
+.wday.drop { outline: 2px dashed var(--accent); outline-offset: 2px; }
+.wd-it { touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.wd-ghost { position: fixed; z-index: 300; transform: translate(-50%, -120%); pointer-events: none; padding: 8px 12px; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font-weight: 600; font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,.3); max-width: 70vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

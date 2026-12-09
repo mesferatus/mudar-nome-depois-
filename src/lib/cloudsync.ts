@@ -11,6 +11,32 @@ const get = (k: string) => { try { return localStorage.getItem(k) ?? undefined }
 const set = (k: string, v?: string) => { try { if (v === undefined) localStorage.removeItem(k); else localStorage.setItem(k, v) } catch { /* ignore */ } }
 export const syncConnected = () => !!get(K_TOKEN) && !!get(K_GIST)
 
+// ---------------- criptografia com a sua senha (AES-GCM + PBKDF2) ----------------
+// A senha fica só neste aparelho. Sem ela, o arquivo na nuvem é ilegível — nem o GitHub consegue ler.
+const K_PASS = 'kairotec:sync-pass', ENC = 'KTENC1.'
+export const hasSyncPass = () => !!get(K_PASS)
+export const setSyncPass = (p?: string) => set(K_PASS, p?.trim() ? p : undefined)
+const b64 = (u: Uint8Array) => { let s = ''; u.forEach(c => { s += String.fromCharCode(c) }); return btoa(s) }
+const unb64 = (s: string) => Uint8Array.from(atob(s), c => c.charCodeAt(0))
+async function keyOf(pass: string, salt: Uint8Array) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey'])
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: salt as BufferSource, iterations: 210000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
+}
+export async function encryptText(txt: string, pass: string): Promise<string> {
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12))
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await keyOf(pass, salt), new TextEncoder().encode(txt)))
+  const all = new Uint8Array(28 + ct.length); all.set(salt); all.set(iv, 16); all.set(ct, 28)
+  return ENC + b64(all)
+}
+export async function decryptText(txt: string, pass?: string): Promise<string> {
+  if (!txt.startsWith(ENC)) return txt
+  if (!pass) throw new Error('Os dados da nuvem estão protegidos por senha — digite a senha da sincronização')
+  const all = unb64(txt.slice(ENC.length))
+  try { return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(16, 28) }, await keyOf(pass, all.slice(0, 16)), all.slice(28))) }
+  catch { throw new Error('Senha da sincronização errada') }
+}
+const pack = async (d: Data) => { const t = JSON.stringify(d), p = get(K_PASS); return p ? encryptText(t, p) : t }
+
 export async function gh(path: string, init: RequestInit = {}) {
   const r = await fetch(API + path, { ...init, headers: { Authorization: `Bearer ${get(K_TOKEN)}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', ...init.headers } })
   if (r.status === 401) throw new Error('Token inválido ou expirado')
@@ -25,7 +51,7 @@ export async function connectSync(token: string, local: Data): Promise<{ remote?
     const list: { id: string; files: Record<string, unknown> }[] = await gh('/gists?per_page=100')
     const found = list.find(g => g.files[FILE])
     if (found) { set(K_GIST, found.id); return { remote: await pullRaw() } }
-    const g = await gh('/gists', { method: 'POST', body: JSON.stringify({ description: 'Kairotec · dados (não apague)', public: false, files: { [FILE]: { content: JSON.stringify(local) } } }) })
+    const g = await gh('/gists', { method: 'POST', body: JSON.stringify({ description: 'Kairotec · dados (não apague)', public: false, files: { [FILE]: { content: await pack(local) } } }) })
     set(K_GIST, g.id); set(K_BASE, local.updatedAt); return {}
   } catch (e) { set(K_TOKEN); set(K_GIST); throw e }
 }
@@ -35,7 +61,7 @@ async function pullRaw(): Promise<Data | undefined> {
   const g = await gh(`/gists/${get(K_GIST)}`)
   const f = g.files?.[FILE]; if (!f) return
   const txt = f.truncated ? await (await fetch(f.raw_url)).text() : f.content
-  return JSON.parse(txt)
+  return JSON.parse(await decryptText(txt, get(K_PASS)))
 }
 
 /**
@@ -80,7 +106,7 @@ export async function pullSync(local: Data): Promise<Data | undefined> {
 
 export async function pushSync(d: Data) {
   if (!syncConnected()) return
-  await gh(`/gists/${get(K_GIST)}`, { method: 'PATCH', body: JSON.stringify({ files: { [FILE]: { content: JSON.stringify(d) } } }) })
+  await gh(`/gists/${get(K_GIST)}`, { method: 'PATCH', body: JSON.stringify({ files: { [FILE]: { content: await pack(d) } } }) })
   set(K_BASE, d.updatedAt)
 }
 

@@ -30,7 +30,7 @@ export function moodInsight(d: Data) {
 
 /* ---------- conquistas → roupinhas da Kai ---------- */
 export interface Achievement { id: string; title: string; desc: string; outfit: string; icon: string; got: boolean; progress: string }
-export const OUTFITS: Record<string, string> = { nenhuma: 'Sem roupinha', fone: 'Fone de ouvido 🎧', oculos: 'Óculos escuros 😎', festa: 'Chapéu de festa 🥳', gravata: 'Gravatinha 👔', coroa: 'Coroa de rainha 👑', astronauta: 'Capacete de astronauta 🚀', flor: 'Florzinha 🌼', natal: 'Gorro de Natal 🎄', anonovo: 'Cartola de Ano-Novo 🥂', halloween: 'Chapéu de bruxa 🎃', carnaval: 'Máscara de Carnaval 🎭', junina: 'Chapéu de palha 🌽' }
+export const OUTFITS: Record<string, string> = { nenhuma: 'Sem roupinha', fone: 'Fone de ouvido 🎧', oculos: 'Óculos escuros 😎', festa: 'Chapéu de festa 🥳', gravata: 'Gravatinha 👔', coroa: 'Coroa de rainha 👑', astronauta: 'Capacete de astronauta 🚀', flor: 'Florzinha 🌼', natal: 'Gorro de Natal 🎄', anonovo: 'Cartola de Ano-Novo 🥂', halloween: 'Chapéu de bruxa 🎃', carnaval: 'Máscara de Carnaval 🎭', junina: 'Chapéu de palha 🌽', pascoa: 'Orelhinhas de coelho 🐰', chef: 'Chapéu de chef 👩‍🍳', mago: 'Chapéu de mago 🧙', boina: 'Boina de artista 🎨' }
 
 export function achievements(d: Data): Achievement[] {
   const doneN = d.tasks.filter(t => t.status === 'done').length
@@ -45,6 +45,9 @@ export function achievements(d: Data): Achievement[] {
     a('d10', 'Querido diário', 'Registrar o humor 10 vezes', 'gravata', '📔', diario, 10),
     a('t50', 'Máquina de entregas', 'Concluir 50 tarefas', 'festa', '🎉', doneN, 50),
     a('n20', 'Caderno cheio', 'Ter 20 páginas no caderno', 'astronauta', '📚', notas, 20),
+    a('f10', 'Mente focada', '10 horas no cronômetro de foco', 'chef', '⏱️', Math.floor(d.tasks.reduce((s, t) => s + (t.timeLog ?? []).reduce((x, l) => x + (Date.parse(l.end) - Date.parse(l.start)) / 36e5, 0), 0)), 10),
+    a('b20', 'Analista', 'Lançar 20 valores nos indicadores', 'boina', '📈', (d.kpis ?? []).reduce((s, k) => s + k.pontos.length, 0), 20),
+    a('t200', 'Lenda', 'Concluir 200 tarefas', 'mago', '🧙', doneN, 200),
     a('u30', 'Melhores amigas', 'Usar o app 30 dias seguidos', 'coroa', '💛', Math.max(usoSeq, bestStreak(uso)), 30),
   ]
 }

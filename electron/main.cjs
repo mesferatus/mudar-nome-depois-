@@ -60,11 +60,26 @@ app.whenReady().then(() => {
   createWindow()
   setupTray()
   globalShortcut.register('Control+Alt+K', () => { show(); win.webContents.send('kairotec:quick') })
+  globalShortcut.register('Control+Alt+J', () => { show(); win.webContents.send('kairotec:go', 'assistente') })
+  globalShortcut.register('Control+Alt+M', toggleMini)
   setupUpdates()
 })
 app.on('before-quit', () => { quitting = true })
 app.on('will-quit', () => globalShortcut.unregisterAll())
 app.on('window-all-closed', () => app.quit())
+
+// ---------- mini janela flutuante (sempre por cima, canto da tela) ----------
+let mini = null
+function toggleMini() {
+  if (!win) return
+  if (mini) { win.setAlwaysOnTop(false); win.setMinimumSize(900, 600); win.setBounds(mini); mini = null; win.webContents.send('kairotec:mini', false); show(); return }
+  if (win.isMaximized()) win.unmaximize()
+  mini = win.getBounds()
+  const wa = screen.getDisplayMatching(mini).workArea
+  win.setMinimumSize(320, 420); win.setBounds({ width: 380, height: 600, x: wa.x + wa.width - 400, y: wa.y + wa.height - 620 })
+  win.setAlwaysOnTop(true, 'floating'); win.webContents.send('kairotec:mini', true); show()
+}
+ipcMain.on('kairotec:toggle-mini', toggleMini)
 
 function setupTray() {
   tray = new Tray(nativeImage.createFromPath(ICON).resize({ width: 16, height: 16 }))
@@ -72,6 +87,8 @@ function setupTray() {
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Abrir Kairotec', click: show },
     { label: 'Nova tarefa… (Ctrl+Alt+K)', click: () => { show(); win.webContents.send('kairotec:quick') } },
+    { label: 'Falar com a Kai (Ctrl+Alt+J)', click: () => { show(); win.webContents.send('kairotec:go', 'assistente') } },
+    { label: 'Janela flutuante (Ctrl+Alt+M)', click: toggleMini },
     { type: 'separator' },
     { label: 'Sair', click: () => { quitting = true; app.quit() } },
   ]))
