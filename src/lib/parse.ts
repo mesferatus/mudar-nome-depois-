@@ -66,7 +66,29 @@ export function parseQuick(input: string, projects: Project[], now = new Date())
   take(/\sdepois de amanh[aã](?=\s)/i, () => { out.date = iso(addDays(base, 2)) })
   if (!out.date) take(/\samanh[aã](?=\s)/i, () => { out.date = iso(addDays(base, 1)) })
   if (!out.date) take(/\shoje(?=\s)/i, () => { out.date = iso(base) })
-  if (!out.date) take(/\s(?:semana que vem|pr[oó]xima semana)(?=\s)/i, () => { out.date = iso(addDays(base, 7)) })
+  // "daqui a 3 dias", "em 2 semanas", "daqui 1 mês"
+  if (!out.date) take(/\s(?:daqui(?: a)?|em|dentro de)\s(\d+|um|uma|dois|duas|tres|três)\s(dias?|semanas?|m[eê]s(?:es)?)(?=\s)/i, m => {
+    const n = ({ um: 1, uma: 1, dois: 2, duas: 2, tres: 3, 'três': 3 } as Record<string, number>)[norm(m[1])] ?? +m[1]
+    const u = norm(m[2]); const x = new Date(base)
+    if (u.startsWith('dia')) x.setDate(x.getDate() + n); else if (u.startsWith('sem')) x.setDate(x.getDate() + 7 * n); else x.setMonth(x.getMonth() + n)
+    out.date = iso(x)
+  })
+  // "sexta que vem", "na outra segunda", "semana que vem na quarta"
+  if (!out.date) take(/\s(?:(?:semana que vem|pr[oó]xima semana)\s(?:na |no )?(domingo|segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado)|(?:na |no )?(?:outr[ao] )?(domingo|segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado)(?:-feira)? (?:que vem|da semana que vem|da pr[oó]xima semana))(?=\s)/i, m => {
+    const wd = WEEK[norm(m[1] ?? m[2])], seg = addDays(base, ((1 - base.getDay() + 7) % 7) || 7) // próxima segunda
+    out.date = iso(addDays(seg, (wd - 1 + 7) % 7))
+  })
+  if (!out.date) take(/\s(?:semana que vem|pr[oó]xima semana)(?=\s)/i, () => { out.date = iso(addDays(base, ((1 - base.getDay() + 7) % 7) || 7)) })
+  if (!out.date) take(/\s(?:m[eê]s que vem|pr[oó]ximo m[eê]s)(?=\s)/i, () => { out.date = iso(new Date(base.getFullYear(), base.getMonth() + 1, 1, 12)) })
+  if (!out.date) take(/\s(?:(?:at[eé] )?o? ?fim do m[eê]s|final do m[eê]s)(?=\s)/i, () => { out.date = iso(new Date(base.getFullYear(), base.getMonth() + 1, 0, 12)) })
+  if (!out.date) take(/\s(?:(?:no |at[eé] o )?fim de semana|final de semana)(?=\s)/i, () => { out.date = iso(addDays(base, ((6 - base.getDay() + 7) % 7) || 7)) })
+  // "dia 15 de janeiro", "15 de março"
+  const MES: Record<string, number> = { janeiro: 0, fevereiro: 1, marco: 2, abril: 3, maio: 4, junho: 5, julho: 6, agosto: 7, setembro: 8, outubro: 9, novembro: 10, dezembro: 11 }
+  if (!out.date) take(/\s(?:dia )?(\d{1,2}) de (janeiro|fevereiro|mar[cç]o|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)(?: de (\d{4}))?(?=\s)/i, m => {
+    const d = new Date(m[3] ? +m[3] : base.getFullYear(), MES[norm(m[2])], +m[1], 12)
+    if (!m[3] && d < base) d.setFullYear(d.getFullYear() + 1)
+    out.date = iso(d)
+  })
   if (!out.date) take(/\s(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?=\s)/, m => {
     let y = m[3] ? +m[3] : base.getFullYear(); if (y < 100) y += 2000
     const d = new Date(y, +m[2] - 1, +m[1], 12)

@@ -8,6 +8,8 @@ import { Receipt } from '../components/Receipt'
 import { KaiFace, kaiLevel, KAI_LEVELS, OutfitPreview, type Mood } from '../components/Kai'
 import { achievements, OUTFITS } from '../lib/wellbeing'
 import { season } from '../lib/life'
+import { ELEVEN_VOICES, elevenKey, setElevenKey, speak, stopSpeaking } from '../lib/speech'
+import { habitsOfTime, lateForecast, pushAccuracy } from '../lib/kaiplus'
 import { brainAccuracy, brainSize, routineHints, INTENTS, kai, norm, runIntent, type KaiReply } from '../lib/kai'
 
 type Msg = { role: 'user' | 'assistant'; content: string; acoes?: Action[]; applied?: boolean; sugestoes?: KaiReply['sugestoes']; pergunta?: string; intent?: string; ml?: boolean; voto?: 'bom' | 'ruim' }
@@ -36,6 +38,13 @@ export default function Assistant() {
   const [acc, setAcc] = useState<number | string>('…')
   useEffect(() => { const t = setTimeout(() => setAcc(brainAccuracy(memory)), 400); return () => clearTimeout(t) }, [taught.length, auto.length]) // eslint-disable-line react-hooks/exhaustive-deps
   const lv = kaiLevel(xp)
+  const voz = data.settings.kaiVoz ?? 'off'
+  const [key, setKey] = useState(elevenKey())
+  const hist = data.settings.kaiHist ?? []
+  const fc = lateForecast(data), horarios = habitsOfTime(data)
+  // guarda a nota de acerto do dia (para o gráfico de evolução)
+  useEffect(() => { if (typeof acc === 'number' && hist[hist.length - 1]?.a !== acc) setSettings({ kaiHist: pushAccuracy(hist, acc) }) }, [acc]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => stopSpeaking(), [])
   const achs = achievements(data)
 
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }) }, [msgs, typing])
@@ -54,7 +63,7 @@ export default function Assistant() {
     if (r.foco) { const t = data.tasks.filter(x => x.status !== 'done').sort((a, b) => ({ alta: 0, media: 1, baixa: 2 }[a.priority] - { alta: 0, media: 1, baixa: 2 }[b.priority]) || (a.due ?? '9').localeCompare(b.due ?? '9'))[0]; if (t) setTimeout(() => startTimer(t.id, 'pomodoro'), 500) }
     if (r.intent === 'reuniao') setTimeout(() => window.dispatchEvent(new CustomEvent('kairotec:meeting', { detail: { title: r.reuniao } })), 600)
     setTyping(true); setMood('think')
-    setTimeout(() => { setTyping(false); setMood(r.naoEntendi ? 'wow' : 'happy'); push({ role: 'assistant', content: r.texto, acoes: r.acoes, sugestoes: r.sugestoes, pergunta, intent: r.intent, ml: r.ml }) }, 320)
+    setTimeout(() => { setTyping(false); setMood(r.naoEntendi ? 'wow' : 'happy'); push({ role: 'assistant', content: r.texto, acoes: r.acoes, sugestoes: r.sugestoes, pergunta, intent: r.intent, ml: r.ml }); if (voz !== 'off') speak(r.texto, voz, data.settings.kaiVozId) }, 320)
   }
 
   const ask = (pedido: string) => {
@@ -84,7 +93,7 @@ export default function Assistant() {
   const vote = (mi: number, bom: boolean) => {
     const m = msgs[mi]; if (!m.pergunta || !m.intent) return
     const f = norm(m.pergunta)
-    if (bom) setSettings({ kaiAuto: [{ frase: f, intent: m.intent }, ...auto.filter(a => a.frase !== f)].slice(0, 300), kaiStats: { ...stats, ok: stats.ok + 1 } })
+    if (bom) setSettings({ kaiAuto: [{ frase: f, intent: m.intent }, ...auto.filter(a => a.frase !== f)].slice(0, 2000), kaiStats: { ...stats, ok: stats.ok + 1 } })
     else {
       setSettings({ kaiAuto: auto.filter(a => a.frase !== f), kai: taught.filter(t => t.frase !== f), kaiStats: { ...stats, erro: stats.erro + 1 } })
       const ranked = INTENTS.filter(i => i.id !== m.intent && !['oi', 'valeu'].includes(i.id)).slice(0, 40)
@@ -100,7 +109,8 @@ export default function Assistant() {
     const chosen = m.acoes.filter((_, i) => checked[`${mi}:${i}`] !== false)
     if (!chosen.length) return
     // aprendizado sozinha: você aprovou → essa frase vira exemplo de treino dessa intenção
-    const learned = m.pergunta && m.intent && !taught.some(t => t.frase === norm(m.pergunta!)) ? [{ frase: norm(m.pergunta), intent: m.intent }, ...auto.filter(a => a.frase !== norm(m.pergunta!))].slice(0, 300) : auto
+    const learned = m.pergunta && m.intent && !taught.some(t => t.frase === norm(m.pergunta!)) ? [{ frase: norm(m.pergunta), intent: m.intent }, ...auto.filter(a => a.frase !== norm(m.pergunta!))]
+      .map(a => ({ ...a, frase: a.frase.slice(0, 140) })).slice(0, 2000) : auto
     replaceAll({ ...applyActions(data, chosen), settings: { ...data.settings, kaiXp: xp + 3, kaiAuto: learned, kaiStats: { ...stats, ok: stats.ok + 1 } } })
     if (chosen.some(a => a.tipo === 'lembrete') && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {})
     if (kaiLevel(xp + 3).n > lv.n) toast(`🎉 A Kai subiu para o nível ${lv.n + 1}!`)
@@ -156,6 +166,29 @@ export default function Assistant() {
               <Btn variant="sm primary" onClick={() => { upsertTask({ title: h.title, repeat: 'semanal', due: nextWd(h.weekday), start: nextWd(h.weekday), projectId: h.projectId, priority: 'media', status: 'todo', tags: ['rotina'] }); setSettings({ kaiDismissed: [...(data.settings.kaiDismissed ?? []), h.key], kaiXp: xp + 3 }); play('chime'); toast(`Pronto! “${h.title}” toda ${WDN[h.weekday]} 🔁`) }}>Sim, criar</Btn>
             </div></motion.div>)}</div>
         </Card>}
+        <Card title="🔮 Previsão da Kai" sub={`seu ritmo: ~${fc.ritmo}h por dia útil`}>
+          {fc.risco.length ? <div className="kai-hints">{fc.risco.map(x => <div key={x.t.id} className="kai-hint"><span><b>{x.t.title}</b> · prazo {new Date(x.t.due + 'T12:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} — no seu ritmo faltam ~{x.falta}h. Que tal adiar algo ou pedir ajuda?</span></div>)}</div>
+            : <div className="muted" style={{ fontSize: 13 }}>Tudo cabe no seu ritmo atual 🌿 {fc.amostra < 3 ? '(Ela aprende o seu ritmo conforme você conclui tarefas.)' : ''}</div>}
+          {!!horarios.length && <div className="muted" style={{ fontSize: 12.5, marginTop: 10 }}>⏰ Seus horários de costume: {horarios.map(h => `${h.palavra} às ${h.hora}`).join(' · ')}. Quando você marcar sem hora, ela usa esses.</div>}
+        </Card>
+        <Card title="🔊 Voz da Kai" sub={voz === 'off' ? 'desligada' : voz === 'elevenlabs' ? 'ElevenLabs' : 'voz do aparelho'}>
+          <div className="row wrap" style={{ gap: 6 }}>{([['off', 'Muda'], ['navegador', 'Voz do aparelho (grátis)'], ['elevenlabs', 'ElevenLabs']] as const).map(([k, l]) =>
+            <button key={k} className={`chip ${voz === k ? 'on' : ''}`} onClick={() => setSettings({ kaiVoz: k })}>{l}</button>)}</div>
+          {voz === 'elevenlabs' && <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
+            <input className="input" type="password" placeholder="Sua chave da ElevenLabs (xi-api-key)" value={key} onChange={e => setKey(e.target.value)} onBlur={() => { setElevenKey(key); if (key) toast('Chave salva só neste aparelho 🔒') }} autoComplete="off" />
+            <select className="input" value={data.settings.kaiVozId ?? ELEVEN_VOICES[0].id} onChange={e => setSettings({ kaiVozId: e.target.value })} aria-label="Voz">{ELEVEN_VOICES.map(v => <option key={v.id} value={v.id}>{v.nome}</option>)}</select>
+            <small className="muted">Crie a chave grátis em elevenlabs.io → Profile → API Keys. Ela fica só neste aparelho. Sem internet ou sem créditos, a Kai usa a voz do aparelho.</small>
+          </div>}
+          {voz !== 'off' && <Btn variant="sm" onClick={async () => { const r = await speak(`Oi${data.settings.userName ? ', ' + data.settings.userName.split(' ')[0] : ''}! Eu sou a Kai. Bora organizar o dia?`, voz, data.settings.kaiVozId); if (r === 'fallback') toast('A ElevenLabs não respondeu — usei a voz do aparelho') }} style={{ marginTop: 10 }}>▶ Testar voz</Btn>}
+        </Card>
+        <Card title="📈 Evolução do acerto" sub={hist.length ? `${hist[hist.length - 1].a}% hoje` : ''}>
+          {hist.length < 2 ? <div className="muted" style={{ fontSize: 13 }}>Volte amanhã para ver a curva — a Kai mede o próprio acerto todo dia.</div> :
+            <svg viewBox="0 0 300 80" className="kai-spark" role="img" aria-label={`Acerto de ${hist[0].a}% para ${hist[hist.length - 1].a}%`}>
+              {(() => { const xs = hist.map((h, i) => [10 + i * 280 / Math.max(1, hist.length - 1), 70 - h.a * .6] as const), d = xs.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ')
+                return <><path d={`${d} L${xs[xs.length - 1][0]} 72 L10 72Z`} fill="var(--accent-soft)" /><motion.path d={d} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1 }} />
+                  {xs.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r="2.6" fill="var(--accent)"><title>{hist[i].d}: {hist[i].a}%</title></circle>)}</> })()}
+            </svg>}
+        </Card>
         <Card title={`Nível ${lv.n} · ${lv.name}`} sub={`${xp} XP`}>
           <div className="kai-lv">
             <KaiFace size={64} mood="happy" level={xp} />

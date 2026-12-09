@@ -9,7 +9,7 @@ import { play } from '../lib/sound'
  */
 export type Mood = 'idle' | 'happy' | 'think' | 'sleep' | 'wow'
 /** Gestos/animações da Kai. */
-export type KaiAct = 'wave' | 'hop' | 'spin' | 'look' | 'yawn' | 'cheer' | 'fly' | 'loop' | 'heart'
+export type KaiAct = 'wave' | 'hop' | 'spin' | 'look' | 'yawn' | 'cheer' | 'fly' | 'loop' | 'heart' | 'special'
 /** Pede um gesto para a Kai de qualquer lugar do app: kaiDo('cheer') */
 export const kaiDo = (act: KaiAct) => window.dispatchEvent(new CustomEvent('kairotec:kai', { detail: act }))
 
@@ -199,6 +199,7 @@ export function KaiBuddy({ size = 44, onTap, label = 'Falar com a Kai', mood: fo
   const dragged = useRef(false), busy = useRef(false), lastMove = useRef(Date.now())
   const mood: Mood = state === 'drag' ? 'wow' : state === 'land' || act === 'cheer' || act === 'loop' || act === 'heart' ? 'happy' : state === 'fly' ? 'wow' : dozing ? 'sleep' : forced ?? 'idle'
   const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const form = useKaiForm()
 
   const emit = (kind: Puff['kind'], n = 1, spread = 30) => {
     const r = ref.current?.getBoundingClientRect(); if (!r || reduce) return
@@ -220,6 +221,17 @@ export function KaiBuddy({ size = 44, onTap, label = 'Falar com a Kai', mood: fo
       else if (a === 'spin') await ctrl.start({ rotate: [0, 360], transition: { duration: .8, ease: 'easeInOut' } })
       else if (a === 'look') await ctrl.start({ rotate: [0, -10, 10, 0], transition: { duration: 1.4 } })
       else if (a === 'cheer') { emit('star', 8, 46); play('pop'); await ctrl.start({ y: [0, -18, 0, -10, 0], rotate: [0, -8, 8, 0], transition: { duration: .9 } }) }
+      else if (a === 'special') {
+        // cada forma tem o seu jeitinho
+        if (form === 'nuvem') await ctrl.start({ x: [0, 8, -6, 0], y: [0, -8, -4, 0], transition: { duration: 2.4, ease: 'easeInOut' } })
+        else if (form === 'gotico' || form === 'lavanda') { emit('star', 3, 20); await ctrl.start({ scaleX: [1, 1.18, .9, 1.12, 1], y: [0, -10, -6, -10, 0], transition: { duration: 1 } }) }
+        else if (form === 'abobora') await ctrl.start({ rotate: [0, -14, 12, -8, 5, 0], transition: { duration: 1.1 } })
+        else if (form === 'morango' || form === 'jardim') { emit('heart', 3, 22); await ctrl.start({ y: [0, -10, 0, -6, 0], scale: [1, 1.06, 1], transition: { duration: .8 } }) }
+        else if (form === 'bruxinha') { emit('star', 8, 40); await ctrl.start({ rotate: [0, 360], y: [0, -12, 0], transition: { duration: 1 } }) }
+        else if (form === 'cafe' || form === 'creme') await ctrl.start({ rotate: [0, 6, -6, 4, 0], scaleY: [1, .94, 1.04, 1], transition: { duration: 1.6 } })
+        else if (form === 'noite') { emit('star', 5, 30); await ctrl.start({ y: [0, -4, 0], transition: { duration: 1.8 } }) }
+        else await ctrl.start({ y: [0, -12, 0], rotate: [0, 10, 0], transition: { duration: .9 } })
+      }
       else if (a === 'heart') { emit('heart', 5, 30); await ctrl.start({ scale: [1, 1.15, 1], transition: { duration: .5 } }) }
       else if (a === 'loop') {
         // pirueta no ar com foguete
@@ -242,7 +254,7 @@ export function KaiBuddy({ size = 44, onTap, label = 'Falar com a Kai', mood: fo
       t = setTimeout(() => {
         if (document.visibilityState === 'visible') {
           if (Date.now() - lastMove.current > 120000) setDozing(true)
-          else doAct((['wave', 'hop', 'look', 'yawn', 'spin', 'hop', 'wave'] as KaiAct[])[Math.floor(Math.random() * 7)])
+          else doAct((['wave', 'hop', 'look', 'yawn', 'spin', 'special', 'special', 'wave'] as KaiAct[])[Math.floor(Math.random() * 8)])
         }
         loop()
       }, 9000 + Math.random() * 9000)

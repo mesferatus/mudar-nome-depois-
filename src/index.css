@@ -1363,3 +1363,4 @@ body {
 @media (hover: none) { .ai-vote { opacity: .8; } }
 .wb-lim { border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; text-align: right; padding: 0; } .wb-lim small { color: var(--faint); font-size: 11px; }
 .wb-sp.over b { color: var(--bad); }
+.kai-spark { width: 100%; height: 90px; display: block; }

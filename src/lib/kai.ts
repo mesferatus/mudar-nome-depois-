@@ -16,6 +16,7 @@ import { metrics } from './metrics'
 import { eventsOn } from './recur'
 import { addDays, fmt, iso, startOfWeek, WD } from './date'
 import { accuracy, predict, train, type Model } from './kaiml'
+import { lateForecast, predictHours, splitCompound, usualTime } from './kaiplus'
 import { brl, goalProgress, parseGasto, weeklyReview, monthSpend } from './life'
 
 export type Taught = { frase: string; intent: string; peso?: number }
@@ -124,11 +125,12 @@ export const INTENTS: Intent[] = [
       rest = p.title || rest
       if (!rest.trim()) return { acoes: [], texto: 'Claro! O que você quer criar? Ex.: “cria tarefa revisar OTIF sexta”.' }
       if (kind === 'event') {
-        const data = p.date ?? today(now), inicio = p.start ?? '09:00', fim = p.end ?? `${String(Math.min(23, +inicio.slice(0, 2) + 1)).padStart(2, '0')}:${inicio.slice(3)}`
+        const data = p.date ?? today(now), inicio = p.start ?? usualTime(d, text) ?? '09:00', fim = p.end ?? `${String(Math.min(23, +inicio.slice(0, 2) + 1)).padStart(2, '0')}:${inicio.slice(3)}`
         return { acoes: [{ tipo: 'criar_evento', titulo: rest, data, inicio, fim }], texto: `Marco “${rest}” em ${fmt(data)} das ${inicio} às ${fim}?` }
       }
       if (kind === 'note') return { acoes: [{ tipo: 'criar_nota', titulo: rest, conteudo: `# ${rest}\n\n` }], texto: `Crio a nota “${rest}”?` }
-      return { acoes: [{ tipo: 'criar_tarefa', titulo: rest, prazo: p.date, prioridade: p.priority, horas: p.estimate, projeto: P(d, p.projectId) }], texto: `Crio a tarefa “${rest}”${p.date ? ` para ${fmt(p.date)}` : ''}?` }
+      const prev = p.estimate ? undefined : predictHours(d, rest)
+      return { acoes: [{ tipo: 'criar_tarefa', titulo: rest, prazo: p.date, prioridade: p.priority, horas: p.estimate ?? prev?.horas, projeto: P(d, p.projectId) }], texto: `Crio a tarefa “${rest}”${p.date ? ` para ${fmt(p.date)}` : ''}?${prev ? `\n⏱️ Pelas ${prev.base} parecidas que você já fez, deve levar uns ${prev.horas}h.` : ''}` }
     } },
   { id: 'mover', label: 'Mudar o prazo de uma tarefa', exemplo: 'adia o relatório para segunda', peso: 2, regras: [/\b(move|mova|mover|adia|adie|adiar|passa|passe|empurra|remarca|remarque|muda o prazo|mude o prazo|transfere|joga)\b/],
     run: ({ d, text, now }) => {
@@ -148,10 +150,16 @@ export const INTENTS: Intent[] = [
     run: ({ d, now }) => ({ acoes: [], texto: `Sua semana:\n${Array.from({ length: 7 }, (_, i) => { const ds = iso(addDays(now, i)), e = eventsOn(d.events, ds).length, t = open(d).filter(x => x.due === ds).length; return `• ${WD[addDays(now, i).getDay()].slice(0, 3)} ${fmt(ds)}: ${e || t ? [e && plural(e, 'compromisso', 'compromissos'), t && plural(t, 'entrega', 'entregas')].filter(Boolean).join(' · ') : 'livre'}` }).join('\n')}` }) },
   { id: 'atrasadas', label: 'Ver o que está atrasado', exemplo: 'o que está atrasado?', regras: [/\b(atrasad|atraso|vencid|passou do prazo|perdi o prazo)\w*/],
     run: ({ d }) => { const m = metrics(d); return { acoes: [], texto: m.overdue ? `Estão atrasadas:\n${list(m.overdueList.map(t => `${t.title} — era ${fmt(t.due)}`), '')}\n\nQuer que eu adie? Diga “adia [tarefa] para [dia]”.` : 'Nada atrasado! 🎉' } } },
-  { id: 'prioridade', label: 'O que fazer agora', exemplo: 'por onde eu começo?', regras: [/\b(prioridade|priorizar|foco|focar|comeco|começo|agora|primeiro|urgente|importante|o que (eu )?faco)\b/],
+  { id: 'prioridade', label: 'O que fazer agora', exemplo: 'por onde eu começo?', regras: [/\b(prioridade|priorizar|comeco|começo|agora|primeiro|urgente|importante|o que (eu )?faco)\b/],
     run: ({ d, now }) => { const top = priorities(d, now).slice(0, 3); return { acoes: [], texto: top.length ? `Eu começaria por:\n${top.map((t, i) => `${i + 1}. ${t.title}${t.due ? ` — ${fmt(t.due)}` : ''}${t.priority === 'alta' ? ' 🔥' : ''}`).join('\n')}` : 'Nenhuma tarefa aberta. Aproveita! ☕' } } },
   { id: 'risco', label: 'Ver o que está em risco', exemplo: 'tem algo em risco?', regras: [/\b(risco|arriscad|perigo|apertad)\w*/],
-    run: ({ d }) => { const m = metrics(d); return { acoes: [], texto: m.atRisk.length ? `Em risco (pouco tempo para as horas estimadas):\n${list(m.atRisk.map(t => `${t.title} — ${fmt(t.due)}`), '')}` : 'Nada em risco agora 👍' } } },
+    run: ({ d, now }) => {
+      const m = metrics(d), f = lateForecast(d, now)
+      const partes = [m.atRisk.length ? `Em risco (pouco tempo para as horas estimadas):\n${list(m.atRisk.map(t => `${t.title} — ${fmt(t.due)}`), '')}` : '',
+        f.risco.length ? `🔮 No seu ritmo (~${f.ritmo}h por dia útil), estas devem atrasar:\n${list(f.risco.map(x => `${x.t.title} — ${fmt(x.t.due)} (faltam ~${x.falta}h)`), '')}` : '']
+        .filter(Boolean)
+      return { acoes: [], texto: partes.length ? partes.join('\n\n') : `Nada em risco agora 👍 No seu ritmo (~${f.ritmo}h por dia útil) dá tudo certo.` }
+    } },
   { id: 'progresso', label: 'Ver meus números', exemplo: 'como estou indo?', regras: [/\b(quantas|quantos|progresso|como (eu )?(estou|to) indo|numeros|indicador|desempenho|no prazo)\b/],
     run: ({ d }) => { const m = metrics(d); return { acoes: [], texto: `Seus números:\n• ${plural(m.open, 'tarefa aberta', 'tarefas abertas')} (${m.openHours}h estimadas)\n• ${plural(m.overdue, 'atrasada', 'atrasadas')} · ${plural(m.atRisk.length, 'em risco', 'em risco')}\n• ${m.onTimeRate}% entregue no prazo` } } },
   { id: 'resumo', label: 'Relatório para o gestor', exemplo: 'faz um resumo pro gestor', regras: [/\b(resumo|relatorio|status|report|gestor|chefe|teams)\b/],
@@ -302,8 +310,23 @@ export function detect(text: string, taught: Taught[] = []): { intent?: Intent; 
   return { intent: win, score: ws, top: p.top }
 }
 
-/** Responde a uma frase. */
+/** Responde a uma frase — se forem vários pedidos ("cria X e me lembra às 15h"), resolve um por um. */
 export function kai(d: Data, text: string, taught: Taught[] = [], now = new Date()): KaiReply {
+  const parts = splitCompound(text)
+  if (parts.length < 2) return kaiOne(d, text, taught, now)
+  // "cria X e me lembra às 15h": o lembrete sem assunto herda o assunto do pedido anterior
+  let last = ''
+  const rs = parts.map(p => {
+    let r = kaiOne(d, p, taught, now)
+    if (r.intent === 'lembrete' && !r.acoes.length && last) r = kaiOne(d, `me lembra de ${last} ${p.replace(/^.*?(lembr\w*|avis\w*)\s*(de|que)?\s*/i, '')}`, taught, now)
+    const a = r.acoes[0] as { titulo?: string } | undefined; if (a?.titulo) last = a.titulo
+    return r
+  })
+  if (rs.every(r => r.naoEntendi)) return kaiOne(d, text, taught, now)
+  const ok = rs.filter(r => !r.naoEntendi)
+  return { ...ok[0], acoes: ok.flatMap(r => r.acoes), texto: `Entendi ${ok.length} pedidos 🧩\n\n${ok.map((r, i) => `${i + 1}. ${r.texto}`).join('\n')}${rs.length > ok.length ? '\n\n(uma parte eu não entendi — pode repetir separado?)' : ''}`, intent: ok[0].intent }
+}
+function kaiOne(d: Data, text: string, taught: Taught[] = [], now = new Date()): KaiReply {
   const { intent, ml, score, top } = detect(text, taught)
   if (!intent) {
     // sugestões: primeiro o palpite do modelo, depois a semelhança com os exemplos
