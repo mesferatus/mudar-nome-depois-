@@ -16,7 +16,7 @@ import { updateShared } from './lib/sharelist'
 import { msConnected, msPullExcel, msSyncCalendar, msUploadExcel } from './lib/msgraph'
 import { PullRefresh } from './components/PullRefresh'
 import { Tour } from './components/Tour'
-import { APK_URL, apkUpdateAvailable, onBackButton } from './lib/native'
+import { APK_URL, apkUpdateAvailable, onBackButton, takeShared } from './lib/native'
 import { play, setSoundOn } from './lib/sound'
 import { morningBrief } from './lib/extras'
 import { speak } from './lib/speech'
@@ -109,6 +109,12 @@ function Shell() {
   // trava de novo depois de 5 min em segundo plano
   useEffect(() => { let hid = 0; const v = () => { if (document.hidden) hid = Date.now(); else if (live.current.settings.pinHash && hid && Date.now() - hid > 5 * 60000) setLocked(true) }
     document.addEventListener('visibilitychange', v); return () => document.removeEventListener('visibilitychange', v) }, [])
+  // texto compartilhado de outro app vai direto para a Kai
+  useEffect(() => {
+    const go = () => takeShared().then(t => { if (!t) return; try { localStorage.setItem('kairotec:kai-draft', t.slice(0, 600)) } catch { /* ignore */ } setView(v => v === 'assistente' ? 'inicio' : v); setTimeout(() => setView('assistente'), 30); toast('📥 Recebi o texto — confira e envie para a Kai') })
+    go(); const v = () => { if (!document.hidden) go() }
+    document.addEventListener('visibilitychange', v); return () => document.removeEventListener('visibilitychange', v)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   // resumo da manhã: uma vez por dia, mostra (e fala, se a voz estiver ligada)
   useEffect(() => {
     if (locked) return

@@ -23,13 +23,26 @@ export async function apkUpdateAvailable(): Promise<boolean> {
     const k = 'kairotec:apk-check', last = +(localStorage.getItem(k) ?? 0)
     if (Date.now() - last < 6 * 36e5) return false
     localStorage.setItem(k, String(Date.now()))
-    const info = await App.getInfo()
-    const built = Date.parse(info.version) // versionName = 2026-12-09T12:00:00Z
-    if (isNaN(built)) return false
+    // APKs antigos não têm o plugin App nem versão com data: são sempre "velhos"
+    let built = NaN
+    try { built = Date.parse((await App.getInfo()).version) } catch { /* plugin ausente = APK antigo */ }
+    if (isNaN(built)) return true
     const r = await fetch('https://api.github.com/repos/mesferatus/mudar-nome-depois-/releases/tags/android')
     if (!r.ok) return false
     const rel = await r.json() as { assets?: { name: string; updated_at: string }[] }
     const a = rel.assets?.find(x => x.name.endsWith('.apk'))
     return !!a && Date.parse(a.updated_at) - built > 30 * 60000
   } catch { return false }
+}
+
+/** Texto compartilhado de outro app (Android → Compartilhar → Kairotec). Lido uma vez e apagado. */
+export async function takeShared(): Promise<string | null> {
+  if (!isNative()) return null
+  try {
+    const { Preferences } = await import('@capacitor/preferences')
+    const { value } = await Preferences.get({ key: 'shared' })
+    if (!value) return null
+    await Preferences.remove({ key: 'shared' })
+    return value
+  } catch { return null }
 }

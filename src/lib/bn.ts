@@ -112,6 +112,7 @@ export function bnToMd(bs: BnBlock[], depth = 0): string {
       case 'database': lines.push(`@banco(${p.dbId})`); break
       case 'pageLink': lines.push(`[[${p.title}]]`); break
       case 'sticker': break
+      case 'audioNote': lines.push(`> 🎙️ ${p.text || '(áudio)'}`); break
       case 'drawing': if (p.src) lines.push('*(desenho)*'); break
       case 'columnList': lines.push(':::colunas\n' + (b.children ?? []).map(c => bnToMd(c.children ?? [])).join('\n:::coluna\n') + '\n:::'); kidsDone = true; break
       case 'table': {
